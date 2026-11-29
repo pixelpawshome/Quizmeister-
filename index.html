@@ -21,7 +21,7 @@ button.s{background:var(--card);color:var(--fg);border:1px solid var(--bd);width
 .ok{color:var(--ok);font-weight:700}.no{color:var(--ac);font-weight:700}
 .code{font-size:2.2rem;font-weight:800;letter-spacing:.2em;color:var(--ac)}
 </style></head><body><div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 const CATS=["Stadt","Land","Fluss","Tier","Beruf","Pflanze","Vorname","Gemüse","Obst","Automarke","Sportart","Getränk","Körperteil","Musikinstrument","Berg","Insel","Kleidungsstück","Märchenfigur","Werkzeug","Sprache","Farbe","Süßigkeit","Spielzeug","Vogel","Blume","Gewürz","Möbelstück","Schulfach","Film","Gebäude"];
 const LET="ABDEFGHKLMNOPRSTUVWZ".split("");
@@ -72,59 +72,52 @@ function act(f,m){
   }
   if(m.t==="reset"){S.game={phase:"lobby"};S.sheets={};S.done={}}
 }
-const bc=()=>{
-  if(!isHost)return;
-  st("qm-host-S",JSON.stringify(S));st("qm-host-code",code);
-  Object.values(conns).forEach(c=>{try{if(c.open)c.send({t:"state",S})}catch(e){}});
-};
-const send=m=>{if(isHost){act("host",m);bc();render()}else if(conn&&conn.open)conn.send(m)};
+let mq=null,live=false;
+const BROKERS=["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"];
+const base=()=>"quizmeister-qm/"+code;
+const pub=(t,o,opt)=>{if(mq)mq.publish(base()+t,JSON.stringify(o),opt||{})};
+const bc=()=>{if(!isHost)return;st("qm-host-S",JSON.stringify(S));st("qm-host-code",code);pub("/state",{S},{retain:true})};
+const send=m=>{if(isHost){act("host",m);bc();render()}else pub("/act",{pid:me,m})};
 
-/* ---------- Verbindung ---------- */
+/* ---------- Verbindung (über einen öffentlichen MQTT-Server) ---------- */
+function link(onOpen,bi=0){
+  if(bi>=BROKERS.length){err="Keine Verbindung zum Vermittlungsserver. Bitte ein anderes Netz probieren (WLAN oder Mobilfunk).";status="";render();return}
+  const c=mqtt.connect(BROKERS[bi],{clientId:"qm"+rid(),connectTimeout:7000,reconnectPeriod:3000});
+  let first=false;
+  const t=setTimeout(()=>{if(!first){c.end(true);link(onOpen,bi+1)}},8000);
+  c.on("connect",()=>{if(!first){first=true;clearTimeout(t);onOpen(c)}else if(!isHost)rejoin()});
+  c.on("error",()=>{});
+}
 function hostUp(n,restored){
-  isHost=true;me="host";status="Starte …";render();
-  peer.on("open",()=>{
+  isHost=true;me="host";status="Verbinde …";render();
+  link(c=>{
+    mq=c;c.subscribe(base()+"/act");
+    c.on("message",(t,b)=>{try{const x=JSON.parse(b.toString());if(x.pid&&x.m){act(x.pid,x.m);bc();render()}}catch(e){}});
     if(!restored)S={players:[],game:{phase:"lobby"},sheets:{},done:{},cats:loadCats()};
     act("host",{t:"join",name:n});status="";bc();render();
-  });
-  peer.on("connection",c=>{
-    conns[c.peer]=c;
-    c.on("open",()=>c.send({t:"state",S}));
-    c.on("data",m=>{act(c.peer,m);bc();render()});
-    c.on("close",()=>{delete conns[c.peer]});
-  });
-  peer.on("error",e=>{
-    if(e.type==="unavailable-id"&&!restored){peer.destroy();create()}
-    else{err="Verbindungsfehler: "+e.type;status="";render()}
   });
 }
 function create(){
   const n=nameIn.trim();if(!n){err="Bitte gib deinen Namen ein.";return render()}
   err="";st("qm-name",n);
   code=Array.from({length:4},()=>pick("ABCDEFGHJKLMNPRSTUVWXZ".split(""))).join("");
-  peer=new Peer("quizmeister-"+code);hostUp(n,false);
+  hostUp(n,false);
 }
 function resume(){
   try{S=JSON.parse(ls("qm-host-S"))}catch(e){S=null}
   code=ls("qm-host-code");if(!S||!code)return;
-  err="";peer=new Peer("quizmeister-"+code);
-  const n=(S.players.find(p=>p.id==="host")||{}).name||nameIn||"Spielleitung";hostUp(n,true);
+  err="";const n=(S.players.find(p=>p.id==="host")||{}).name||nameIn||"Spielleitung";hostUp(n,true);
 }
+function rejoin(){live=false;pub("/act",{pid:me,m:{t:"join",name:nameIn.trim()}});live=true}
 function joinRoom(){
   const n=nameIn.trim(),c=codeIn.trim().toUpperCase();
   if(!n||c.length!==4){err="Bitte Name und den 4-stelligen Code eingeben.";return render()}
-  err="";st("qm-name",n);st("qm-code",c);codeIn=c;me=myPid;status="Verbinde …";render();
-  peer=new Peer(myPid);
-  peer.on("open",()=>{
-    conn=peer.connect("quizmeister-"+c,{reliable:true});
-    conn.on("open",()=>{status="";conn.send({t:"join",name:n})});
-    conn.on("data",m=>{if(m&&m.t==="state"){S=m.S;render()}});
-    conn.on("close",()=>{status="Verbindung getrennt. Bitte Seite neu laden.";render()});
-    setTimeout(()=>{if(!S){err="Raum nicht gefunden. Bitte den Code prüfen.";status="";render()}},12000);
-  });
-  peer.on("error",e=>{
-    if(e.type==="unavailable-id"){peer.destroy();myPid=rid();st("qm-pid",myPid);joinRoom()}
-    else if(e.type==="peer-unavailable"){err="Raum nicht gefunden. Bitte den Code prüfen.";status="";render()}
-    else{err="Verbindungsfehler: "+e.type;status="";render()}
+  err="";st("qm-name",n);st("qm-code",c);codeIn=c;code=c;me=myPid;status="Verbinde …";render();
+  link(cl=>{
+    mq=cl;
+    cl.on("message",(t,b)=>{if(!live)return;try{const m=JSON.parse(b.toString());if(m.S&&m.S.players.some(p=>p.id===me)){S=m.S;status="";render()}}catch(e){}});
+    cl.subscribe(base()+"/state",()=>{setTimeout(rejoin,300)});
+    setTimeout(()=>{if(!S){err="Raum nicht gefunden. Bitte den Code prüfen und darauf achten, dass die Spielleitung die Seite offen hat.";status="";render()}},12000);
   });
 }
 
