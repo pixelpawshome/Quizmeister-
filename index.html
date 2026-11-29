@@ -34,6 +34,7 @@ const h=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a
 let S=null,isHost=false,me="",peer=null,conn=null,conns={},code="",err="",status="";
 let draft="",nameIn=ls("qm-name"),codeIn=ls("qm-code"),newCat="",showCats=false,armReset=false,armRedraw=false;
 let myPid=ls("qm-pid")||rid();st("qm-pid",myPid);
+const loadCats=()=>{try{const c=JSON.parse(ls("qm-cats"));if(Array.isArray(c)&&c.length)return c}catch(e){}return [...CATS]};
 const nm=id=>(S.players.find(p=>p.id===id)||{}).name||"?";
 const heldOf=(o,i)=>o[(((i-4)%o.length)+o.length)%o.length];
 
@@ -42,8 +43,8 @@ function act(f,m){
   const G=S.game,P=S.players,o=G.order||[],H=f==="host",pl=P.find(p=>p.id===f);
   if(m.t==="join"){if(pl)pl.name=m.name;else P.push({id:f,name:m.name});return}
   if(!pl)return;
-  if(m.t==="cat+"&&m.n){S.cats.push(String(m.n).slice(0,40));return}
-  if(m.t==="cat-"){S.cats.splice(m.i,1);return}
+  if(m.t==="cat+"&&m.n){S.cats.push(String(m.n).slice(0,40));st("qm-cats",JSON.stringify(S.cats));return}
+  if(m.t==="cat-"){S.cats.splice(m.i,1);st("qm-cats",JSON.stringify(S.cats));return}
   if(m.t==="submit"&&G.phase==="play"){
     const i=o.indexOf(f),n=o.length;
     if(i<0||(S.done[f]&&S.done[f].r===G.round&&S.done[f].s===G.step))return;
@@ -82,7 +83,7 @@ const send=m=>{if(isHost){act("host",m);bc();render()}else if(conn&&conn.open)co
 function hostUp(n,restored){
   isHost=true;me="host";status="Starte …";render();
   peer.on("open",()=>{
-    if(!restored)S={players:[],game:{phase:"lobby"},sheets:{},done:{},cats:[...CATS]};
+    if(!restored)S={players:[],game:{phase:"lobby"},sheets:{},done:{},cats:loadCats()};
     act("host",{t:"join",name:n});status="";bc();render();
   });
   peer.on("connection",c=>{
