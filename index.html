@@ -5,17 +5,18 @@
 <style>
 :root{--bg:#fbf7ef;--fg:#2b2118;--card:#fff;--ac:#b3261e;--on:#fff;--mut:#7a6d60;--ok:#1b7a3d;--bd:#e3d8c6;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#1d1813;--fg:#f3eadc;--card:#2a231c;--ac:#ff8a7d;--on:#1d1813;--mut:#a89b8c;--ok:#6fd08c;--bd:#40372d;color-scheme:dark}}
-html,body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:19px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 #app{max-width:560px;margin:0 auto;padding:14px}
 h1{font-size:1.5rem;margin:.2em 0}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
-.big{font-size:3.2rem;font-weight:800;color:var(--ac);line-height:1}
-.cat{font-size:1.5rem;font-weight:700}
+.big{font-size:7rem;font-weight:800;color:var(--ac);line-height:1}
+.cat{font-size:2.4rem;font-weight:800;line-height:1.15}
+.ans{font-size:1.4rem}.lt{color:var(--ac)}
 .mut{color:var(--mut);font-size:.9rem}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--bd);background:var(--card);border-radius:99px;padding:2px 10px;font-size:.9rem}
-input{width:100%;box-sizing:border-box;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);margin:8px 0}
-button{font:inherit;font-weight:600;padding:12px 16px;border:0;border-radius:10px;background:var(--ac);color:var(--on);width:100%;margin:6px 0}
+input{width:100%;box-sizing:border-box;font:inherit;font-size:1.4rem;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);margin:8px 0}
+button{font:inherit;font-weight:600;padding:15px 16px;border:0;border-radius:10px;background:var(--ac);color:var(--on);width:100%;margin:6px 0}
 button.s{background:var(--card);color:var(--fg);border:1px solid var(--bd);width:auto;padding:4px 12px;margin:0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--bd)}
 .ok{color:var(--ok);font-weight:700}.no{color:var(--ac);font-weight:700}
@@ -158,10 +159,10 @@ function view(){
       else root.append(h("div",{class:"card"},h("input",{id:"ans",value:draft,placeholder:p.c+" mit "+p.l,autocomplete:"off",oninput:e=>{draft=e.target.value},onkeydown:e=>{if(e.key==="Enter")sub(false)}}),h("button",{onclick:()=>sub(false)},G.step<4?"Fertig, Zettel weiterreichen":"Fertig"),h("button",{class:"s",onclick:()=>sub(true)},"Mir fällt nichts ein, weiter"),G.step<4&&h("div",{class:"mut"},"Danach geht dein Zettel an "+nm(o[(i+1)%n])+".")));
     }
   }else{
-    root.append(h("div",{class:"card"},h("b",{},"Auswertung"),h("div",{class:"mut"},"Hier zählt der Zettel, den jede Person am Ende in der Hand hat. "+(isHost&&!G.scored?"Tippe auf ✓/✗, um Antworten als gültig oder ungültig zu werten.":""))));
-    o.forEach((u,i)=>{
-      const ow=heldOf(o,i),s=S.sheets[ow],all=[0,1,2,3,4].every(k=>ok(s.a[k],s.v[k]));
-      root.append(h("div",{class:"card"},h("b",{},(all?"🏆 ":"")+nm(u)),h("span",{class:"mut"}," hält den Zettel von "+nm(ow)),[0,1,2,3,4].map(k=>{const v=ok(s.a[k],s.v[k]);return h("div",{class:"row"},h("span",{},G.prompts[k].l+" · "+G.prompts[k].c+": ",h("b",{},s.a[k]||"–")),isHost&&!G.scored?h("button",{class:"s",onclick:()=>send({t:"tog",ow,k})},v?"✓":"✗"):h("span",{class:v?"ok":"no"},v?"✓":"✗"))})));
+    root.append(h("div",{class:"card"},h("b",{},"Auswertung"),h("div",{class:"mut"},"Pro Begriff steht die Antwort des Zettels, den jede Person am Ende in der Hand hat. "+(isHost&&!G.scored?"Tippe auf ✓/✗, um Antworten als gültig oder ungültig zu werten.":""))));
+    [0,1,2,3,4].forEach(k=>{
+      const pr=G.prompts[k];
+      root.append(h("div",{class:"card"},h("div",{class:"mut"},"Begriff "+(k+1)+" von 5"),h("div",{class:"cat"},h("span",{class:"lt"},pr.l),"  "+pr.c),o.map((u,i)=>{const ow=heldOf(o,i),sh2=S.sheets[ow],v=ok(sh2.a[k],sh2.v[k]);return h("div",{class:"row"},h("span",{},nm(u)+": ",h("b",{class:"ans"},sh2.a[k]||"–")),isHost&&!G.scored?h("button",{class:"s",onclick:()=>send({t:"tog",ow,k})},v?"✓":"✗"):h("span",{class:v?"ok":"no"},v?"✓":"✗"))})));
     });
     if(G.scored)root.append(h("div",{class:"card"},h("b",{},(G.winners||[]).length?"Gewonnen: "+G.winners.map(nm).join(", "):"Diese Runde hat niemand gewonnen."),isHost?h("button",{onclick:()=>send({t:"start"})},"Neue Runde"):h("p",{class:"mut"},"Warte auf die Spielleitung für die nächste Runde.")));
     else if(isHost)root.append(h("button",{onclick:()=>send({t:"score"})},"Punkte vergeben"));
