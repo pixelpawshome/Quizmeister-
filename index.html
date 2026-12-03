@@ -63,7 +63,7 @@ function act(f,m){
   }
   if(!H)return;
   if(m.t==="start"&&P.length>=2&&(G.phase==="lobby"||G.scored)){
-    const oo=P.slice(0,5).map(p=>p.id),cs=sh(S.cats.length>=5?S.cats:CATS).slice(0,5),ls2=sh(LET);
+    const oo=sh(P.map(p=>p.id)).slice(0,5),cs=sh(S.cats.length>=5?S.cats:CATS).slice(0,5),ls2=sh(LET);
     S.sheets={};oo.forEach(u=>S.sheets[u]={a:["","","","",""],v:[null,null,null,null,null]});S.done={};
     S.game={phase:"play",round:(G.round||0)+1,step:0,order:oo,prompts:cs.map((c,i)=>({l:ls2[i],c})),scores:G.scores||{},scored:false,winners:[]};
     return;
@@ -146,14 +146,14 @@ function view(){
   const G=S.game,sc=G.scores||{},o=G.order||[],P=S.players;
   if(P.length)root.append(h("div",{class:"chips"},P.map(p=>h("span",{class:"chip"},p.name+": "+(sc[p.id]||0)))));
   if(!G.phase||G.phase==="lobby"){
-    root.append(h("div",{class:"card"},h("div",{class:"mut"},"Raumcode"),h("div",{class:"code"},code||codeIn.toUpperCase()),h("b",{},"Warteraum"),h("p",{class:"mut"},"Der Zettel wandert immer zur nächsten Person in dieser Liste, die Letzte gibt an die Erste."),P.map((p,i)=>h("div",{class:"row"},(i+1)+". "+p.name)),isHost?(P.length>=2?h("button",{onclick:()=>send({t:"start"})},"Runde starten"):h("p",{class:"mut"},"Mindestens 2 Mitspielende nötig.")):h("p",{class:"mut"},"Warte, bis die Spielleitung die Runde startet.")));
+    root.append(h("div",{class:"card"},h("div",{class:"mut"},"Raumcode"),h("div",{class:"code"},code||codeIn.toUpperCase()),h("b",{},"Warteraum"),h("p",{class:"mut"},"Die Reihenfolge, in der die Zettel weitergereicht werden, wird zu Beginn jeder Runde zufällig neu gemischt."),P.map((p,i)=>h("div",{class:"row"},(i+1)+". "+p.name)),isHost?(P.length>=2?h("button",{onclick:()=>send({t:"start"})},"Runde starten"):h("p",{class:"mut"},"Mindestens 2 Mitspielende nötig.")):h("p",{class:"mut"},"Warte, bis die Spielleitung die Runde startet.")));
     root.append(catsView());
   }else if(G.phase==="play"){
     const i=o.indexOf(me);
     if(i<0)root.append(h("div",{class:"card"},"Eine Runde läuft gerade. Du bist in der nächsten dabei."));
     else{
       const n=o.length,ow=o[(((i-G.step)%n)+n)%n],s=S.sheets[ow],p=G.prompts[G.step],mine=S.done[me]&&S.done[me].r===G.round&&S.done[me].s===G.step;
-      root.append(h("div",{class:"card"},h("div",{class:"mut"},"Runde "+G.round+" · Begriff "+(G.step+1)+" von 5"),h("div",{class:"big"},p.l),h("div",{class:"cat"},p.c)));
+      root.append(h("div",{class:"card"},h("div",{class:"mut"},"Runde "+G.round+" · Begriff "+(G.step+1)+" von 5"),h("div",{class:"big"},p.l),h("div",{class:"cat"},p.c),h("div",{class:"mut"},"Reihenfolge: "+o.map(nm).join(" → ")+" → "+nm(o[0]))));
       root.append(h("div",{},h("button",{class:"s",onclick:()=>{if(!armRedraw){armRedraw=true;render();return}armRedraw=false;send({t:"redraw"})}},armRedraw?"Sicher? Antworten zu diesem Begriff werden gelöscht. Nochmal tippen":"Anderen Buchstaben ziehen")));
       const prev=[0,1,2,3,4].filter(k=>k<G.step);
       if(prev.length)root.append(h("div",{class:"card"},h("div",{class:"mut"},"Auf deinem Zettel steht schon:"),prev.map(k=>h("div",{class:"row"},h("span",{},G.prompts[k].l+" · "+G.prompts[k].c),h("b",{},s.a[k]||"–")))));
