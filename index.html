@@ -23,6 +23,14 @@ button:active{transform:scale(.98)}
 button.s{background:transparent;color:var(--fg);border:1.5px solid var(--bd);box-shadow:none;width:auto;padding:8px 18px;margin:0;border-radius:99px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--bd)}
 .ok{color:var(--ok);font-weight:800}.no{color:var(--no);font-weight:800}
+.tw{overflow-x:auto;padding:8px}
+.tb{border-collapse:separate;border-spacing:6px;min-width:100%}
+.tb th{font-weight:800;text-align:center;padding:6px 8px;white-space:nowrap}
+.tb th.t{position:sticky;left:0;z-index:1;background:var(--bg);text-align:left;white-space:normal;min-width:110px;border-radius:12px;font-size:1.1rem}
+.tb th.t .lt{font-size:2rem;font-weight:900}
+.tb td{min-width:110px;padding:12px 8px;border-radius:12px;text-align:center;font-size:1.3rem;font-weight:700}
+.gv{background:rgba(18,128,92,.18)}.gx{background:rgba(214,51,108,.16)}
+.tap{cursor:pointer}
 .code{font-size:2.6rem;font-weight:900;letter-spacing:.25em;color:var(--ac)}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -34,7 +42,7 @@ const ls=k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},st=(k,v)
 const sh=a=>[...a].sort(()=>Math.random()-.5),pick=a=>a[Math.floor(Math.random()*a.length)];
 const ok=(a,v)=>!!(a&&a.trim())&&v!==false;
 const rid=()=>"p"+Math.random().toString(36).slice(2,10);
-const h=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a==="onclick")e.onclick=p[a];else if(a==="oninput")e.oninput=p[a];else if(a==="onkeydown")e.onkeydown=p[a];else e[a]=p[a]}k.flat().forEach(c=>{if(c!==null&&c!==false&&c!==undefined)e.append(c)});return e};
+const h=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a==="class")e.className=p[a];else if(a==="onclick")e.onclick=p[a];else if(a==="oninput")e.oninput=p[a];else if(a==="onkeydown")e.onkeydown=p[a];else e[a]=p[a]}k.flat().forEach(c=>{if(c!==null&&c!==false&&c!==undefined)e.append(c)});return e};
 let S=null,isHost=false,me="",peer=null,conn=null,conns={},code="",err="",status="";
 let draft="",nameIn=ls("qm-name"),codeIn=ls("qm-code"),newCat="",showCats=false,armReset=false,armRedraw=false;
 let myPid=ls("qm-pid")||rid();st("qm-pid",myPid);
@@ -162,11 +170,14 @@ function view(){
       else root.append(h("div",{class:"card"},h("input",{id:"ans",value:draft,placeholder:p.c+" mit "+p.l,autocomplete:"off",oninput:e=>{draft=e.target.value},onkeydown:e=>{if(e.key==="Enter")sub(false)}}),h("button",{onclick:()=>sub(false)},G.step<4?"Fertig, Zettel weiterreichen":"Fertig"),h("button",{class:"s",onclick:()=>sub(true)},"Mir fällt nichts ein, weiter"),G.step<4&&h("div",{class:"mut"},"Danach geht dein Zettel an "+nm(o[(i+1)%n])+".")));
     }
   }else{
-    root.append(h("div",{class:"card"},h("b",{},"Auswertung"),h("div",{class:"mut"},"Pro Begriff steht die Antwort des Zettels, den jede Person am Ende in der Hand hat. "+(isHost&&!G.scored?"Tippe auf ✓/✗, um Antworten als gültig oder ungültig zu werten.":""))));
+    root.append(h("div",{class:"card"},h("b",{},"Auswertung"),h("div",{class:"mut"},"Jede Zeile ist ein Begriff, jede Spalte eine Person (nach rechts wischen für weitere Spalten). Es zählt der Zettel, den man am Ende in der Hand hat. "+(isHost&&!G.scored?"Tippe auf eine Antwort, um sie als gültig (grün) oder ungültig (rot) zu werten.":""))));
+    const T=h("table",{class:"tb"});
+    T.append(h("tr",{},h("th",{class:"t"},"Begriff"),o.map((u,i)=>{const s2=S.sheets[heldOf(o,i)],all=[0,1,2,3,4].every(k=>ok(s2.a[k],s2.v[k]));return h("th",{},nm(u)+(all?" 🏆":""))})));
     [0,1,2,3,4].forEach(k=>{
       const pr=G.prompts[k];
-      root.append(h("div",{class:"card"},h("div",{class:"mut"},"Begriff "+(k+1)+" von 5"),h("div",{class:"cat"},h("span",{class:"lt"},pr.l),"  "+pr.c),o.map((u,i)=>{const ow=heldOf(o,i),sh2=S.sheets[ow],v=ok(sh2.a[k],sh2.v[k]);return h("div",{class:"row"},h("span",{},nm(u)+": ",h("b",{class:"ans"},sh2.a[k]||"–")),isHost&&!G.scored?h("button",{class:"s",onclick:()=>send({t:"tog",ow,k})},v?"✓":"✗"):h("span",{class:v?"ok":"no"},v?"✓":"✗"))})));
+      T.append(h("tr",{},h("th",{class:"t"},h("span",{class:"lt"},pr.l),h("br"),pr.c),o.map((u,i)=>{const ow=heldOf(o,i),s2=S.sheets[ow],v=ok(s2.a[k],s2.v[k]),tp=isHost&&!G.scored;return h("td",{class:(v?"gv":"gx")+(tp?" tap":""),onclick:tp?()=>send({t:"tog",ow,k}):null},s2.a[k]||"–")})));
     });
+    root.append(h("div",{class:"card tw"},T));
     if(G.scored)root.append(h("div",{class:"card"},h("b",{},(G.winners||[]).length?"Gewonnen: "+G.winners.map(nm).join(", "):"Diese Runde hat niemand gewonnen."),isHost?h("button",{onclick:()=>send({t:"start"})},"Neue Runde"):h("p",{class:"mut"},"Warte auf die Spielleitung für die nächste Runde.")));
     else if(isHost)root.append(h("button",{onclick:()=>send({t:"score"})},"Punkte vergeben"));
   }
