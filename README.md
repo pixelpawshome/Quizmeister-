@@ -9,7 +9,7 @@ Digitale Version des Quizmeister-Kartenspiels.
 
 ## Einstellungen und Kombinationshistorie
 
-- Die Spielleitung wählt im Warteraum und nach der Auswertung 3, 5, 7 oder 10 Begriffe und ein Zeitlimit pro Begriff. Möglich sind Aus, 15, 30, 45, 60, 90 oder 120 Sekunden. Vorgabe sind fünf Begriffe ohne Zeitlimit. Alle sehen dieselben Einstellungen.
+- Die Spielleitung wählt im Warteraum 3, 5, 7 oder 10 Begriffe und ein Zeitlimit pro Begriff. Möglich sind Aus, 15, 30, 45, 60, 90 oder 120 Sekunden. Vorgabe sind fünf Begriffe ohne Zeitlimit. Alle sehen dieselben Einstellungen.
 - Jede Runde verwendet unterschiedliche Kategorien. Buchstaben werden möglichst abwechslungsreich gezogen. Ein Paar aus Kategorie und Buchstabe wird erst nach Abschluss des Spielschritts in die Partiehistorie eingetragen. Neuziehungen prüfen dieselbe Historie. Punkte zurücksetzen erhält sie. Ein neu erstellter Raum beginnt mit einer leeren Historie. Aus alten Speicherständen lassen sich nur die abgeschlossenen Schritte der dort gespeicherten Runde übernehmen.
 - Reicht die Begriffsliste für eine Fünferrunde wegen weniger als fünf unterschiedlicher eigener Begriffe nicht aus, verwendet Quizmeister wie bisher die Standardliste und zeigt einen Hinweis. Reichen die zulässigen Kategorien oder Kombinationen auch damit nicht aus, bleibt der bisherige Spielstand erhalten. Die Spielleitung kann kürzer spielen oder die Begriffsliste ergänzen.
 
@@ -26,13 +26,14 @@ Digitale Version des Quizmeister-Kartenspiels.
 - Ein bestätigter Austritt entfernt einen Gast im Warteraum aus der Liste. Scheidet eine aktive Person während der Runde aus, kann die Spielleitung auf ihre Rückkehr warten oder die Runde nach Bestätigung ohne Punktevergabe abbrechen. Bereits vergebene Punkte und die Historie abgeschlossener Kombinationen bleiben erhalten. Ein Austritt muss von der Spielleitung bestätigt werden. Bei fehlender Verbindung kann der Gast den Versuch nach Wiederverbindung wiederholen.
 - Die Spielleitung kann den Raum nach Bestätigung für alle beenden. Die Nachricht zum Raumende ersetzt den beim Broker gespeicherten Spielstand und wird auch Gästen bei der Wiederverbindung zugestellt, solange der Broker sie vorhält. Der lokale Fortsetzungspunkt wird nach Bestätigung des Brokers entfernt. Bei einem bloßen Tab-Schließen oder einer unterbrochenen Verbindung bleibt der bisherige Raum fortsetzbar. Eine Übergabe der Spielleitung ist mit der Browser-Architektur nicht vorgesehen.
 - Der Raumcode dient zur Zuordnung von Nachrichten. Er stellt keine Zugriffskontrolle für den öffentlichen Broker dar. Die Spielleitung benötigt zum zuverlässigen Beenden eine Broker-Verbindung. Ein zufällig erneut verwendeter Raumcode kann die gespeicherte Meldung zum Raumende ersetzen.
-- Unter **Einstellungen** kann die Spielleitung die Punkte nach Bestätigung zurücksetzen. Die Kombinationshistorie bleibt erhalten. Die Begriffsverwaltung ist weiterhin im Warteraum und zwischen ausgewerteten Runden verfügbar.
+- Unter **Einstellungen** kann die Spielleitung die Punkte nach Bestätigung zurücksetzen. Die Kombinationshistorie bleibt erhalten. Die Begriffsverwaltung ist im Warteraum verfügbar.
 
 ## Spielansicht und Auswertung
 
 - Die Pfeile folgen der tatsächlichen Reihenfolge der aktiven Personen. Initialen und Namen kennzeichnen die Plätze, der eigene Platz ist hervorgehoben. Direkt am Eingabefeld steht, von wem der Zettel kam und an wen er weitergeht. Der Papierbereich animiert nur bei einem tatsächlichen Zettelwechsel. Die Systemeinstellung für reduzierte Bewegung gilt für Zettelwechsel und Gewinnerdarstellung.
 - Die Fortschrittsleiste zeigt für jede Aufgabe ein Segment. Countdown und Wartestatus werden getrennt von der Eingabe aktualisiert. Der genaue Pausengrund steht im Wartestatus.
 - Die Auswertung nennt gültige, ungültige und unbeantwortete Aufgaben zusätzlich zu den Symbolen. Die Spielleitung kann die Gültigkeit über native Schaltflächen mit Tab und Enter oder Leertaste ändern. Die Gesamtübersicht ist auch auf schmalen Geräten horizontal scrollbar und zeigt pro Zettel die Anzahl gültiger Antworten. Alle Gewinner erscheinen gleichwertig mit ihrer gültigen Gesamtzahl und dem tatsächlich erhaltenen Punkt.
+- Nach der Punktevergabe wechseln alle Geräte zur Ergebnisansicht mit dem Rundenergebnis und der schreibgeschützten Gesamtübersicht. Die Spielleitung kann dort eine neue Runde starten.
 - **Wie funktioniert's?** öffnet die Spielanleitung auf der Startseite und im Warteraum. Die Anleitung erklärt auch, dass der am Ende erhaltene Zettel für die Punkte zählt und mehrere Personen gewinnen können.
 
 ## Lokaler Mehrspielertest

@@ -472,6 +472,57 @@ function runMultiplayerTests(html, report) {
     assert(json(summary).includes('Niemand hat einen Zettel mit 3/3 gültigen Antworten')&&!json(summary).includes('+1 Punkt')&&!summary.className.includes('winners-enter'),'Punktregel bei vollständig leeren Zetteln klar, ohne Gewinneranimation');
   });
 
+  test('Punktevergabe synchronisiert die reduzierte, schreibgeschützte Ergebnisansicht',()=>{
+    const h=harness(),{host,guest}=h.room();
+    const third=h.browser();third.app.form('Dritter Gast',host.app.code);third.app.joinRoom();h.tick();
+    send(host,'settings',{length:3,seconds:0});send(host,'start');h.tick();
+    for(let k=0;k<3;k++){
+      if(k===0)send(host,'submit',{skip:true});else submit(host,'Host '+k);
+      submit(guest,'Gast '+k);submit(third,'Dritter '+k);h.tick();
+    }
+    const g=host.app.state.game;
+    assert(!byId(guest.root,'round-result')&&byId(host.root,'review-next'),'Vor der Punktevergabe bleibt die detaillierte Auswertung sichtbar');
+    byId(host.root,'rating-table-1-0').onclick();h.tick();
+    const sheets=json(host.app.state.sheets),lastView=g.view;
+    guest.disconnect();h.tick();
+    host.document.scrollingElement.scrollTop=500;
+    button(host.root,'Punkte vergeben').onclick();h.tick();
+    assert(g.scored&&!byId(guest.root,'round-result')&&byId(third.root,'round-result'),'Verbundene Geräte wechseln mit der bestätigten Punktevergabe');
+    assert(host.document.scrollingElement.scrollTop===0&&host.document.activeElement.id==='winners','Die Ansicht beginnt beim Rundenergebnis');
+    guest.app.form('Gast nach Wiederverbindung',host.app.code);
+    guest.reconnect();h.tick();
+    for(const browser of [host,guest,third]){
+      const result=byId(browser.root,'round-result');
+      assert(result===browser.root.children[0]&&result.children.length===2&&result.children[0].id==='winners','Nur Rundenergebnis und Gesamtübersicht bleiben sichtbar');
+      const table=byId(result,'overview-scroll');
+      const ratings=byClass(table,'rating');
+      assert(ratings.length===9&&ratings.every(rating=>rating.tag==='div'&&!rating.onclick),'Alle neun Felder bleiben lesbar und lassen sich nicht bewerten');
+      assert(json(table).includes('✓')&&json(table).includes('✕')&&json(table).includes('Unbeantwortet')&&json(table).includes('/3 gültig'),'Symbole, leere Antworten und Zähler bleiben erhalten');
+      assert(!json(table).includes('Gast nach Wiederverbindung'),'Der Name zum Zeitpunkt der Punktevergabe bleibt im Ergebnis erhalten');
+      assert(!!button(result,'Neue Runde starten')===(browser===host),'Nur die Spielleitung kann die neue Runde starten');
+      assert(['review-back','review-next','score-round','room-settings','leave-room'].every(id=>!byId(result,id)),'Navigation, Punktevergabe und Raumaktionen bleiben ausgeblendet');
+    }
+    send(host,'tog',{ow:g.order[0],k:1});send(host,'view',{k:2});h.tick();
+    assert(json(host.app.state.sheets)===sheets&&g.view===lastView,'Spätere Wertungen und Navigation ändern das Ergebnis nicht');
+    const scores=json(g.scores);
+    button(host.root,'Neue Runde starten').onclick();h.tick();
+    for(const browser of [host,guest,third]){
+      assert(!byId(browser.root,'round-result')&&byId(browser.root,'ans')&&browser.app.state.game.phase==='play','Eine neue Runde öffnet die reguläre Spielansicht');
+      assert(json(browser.app.state.game.scores)===scores,'Die vergebenen Punkte gelten weiter');
+    }
+  });
+
+  test('Gespeicherte Ergebnisse sind nach dem Fortsetzen der Spielleitung unverändert lesbar',()=>{
+    const h=harness(),{host,guest}=h.room();send(host,'start');h.tick();finish(h,host,guest);
+    button(host.root,'Punkte vergeben').onclick();h.tick();
+    const expected=json(guest.app.state.sheets),gameId=guest.app.state.game.id;
+    host.disconnect();h.tick();
+    const resumed=h.browser(host.storage);resumed.app.resume();h.tick();
+    assert(resumed.app.state.game.id===gameId&&resumed.app.state.game.scored&&json(resumed.app.state.sheets)===expected,'Lokaler Snapshot enthält dieselben abgeschlossenen Antworten');
+    assert(byId(resumed.root,'round-result')&&byId(guest.root,'round-result')&&button(resumed.root,'Neue Runde starten'),'Spielleitung und Gäste sehen weiterhin die Ergebnisansicht');
+    assert(byClass(byId(resumed.root,'overview-scroll'),'rating').every(rating=>rating.tag==='div'),'Fortsetzen schaltet keine Bewertung frei');
+  });
+
   test('Spielanleitung auf Startseite und im Warteraum entspricht der Punktevergabe',()=>{
     const h=harness(),host=h.browser();
     const toggle=button(host.root,"Wie funktioniert's?");toggle.focus();toggle.onclick();

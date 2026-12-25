@@ -218,7 +218,7 @@ function act(f,m){
     S.done={};S.pending={};o.forEach(u=>S.sheets[u].a[G.step]="");startClock(G);return;
   }
   if(!H)return;
-  if(m.t==="view"&&G.phase==="check"){G.view=Math.max(0,Math.min(G.prompts.length-1,m.k|0));return}
+  if(m.t==="view"&&G.phase==="check"&&!G.scored){G.view=Math.max(0,Math.min(G.prompts.length-1,m.k|0));return}
   if(m.t==="botadd"&&!P.some(p=>p.id==="bot1")){P.push({id:"bot1",name:"🤖 Robo"});return}
   if(m.t==="botdel"&&G.phase==="lobby"){S.players=P.filter(p=>p.id!=="bot1");return}
   if(m.t==="start"&&P.filter(p=>!S.departed.includes(p.id)).length>=2&&(G.phase==="lobby"||G.scored)){
@@ -239,6 +239,7 @@ function act(f,m){
   if(m.t==="score"&&G.phase==="check"&&!G.scored&&!o.some(id=>S.departed.includes(id))){
     const win=[];
     o.forEach((u,i)=>{const s=S.sheets[heldOf(G,i)];if(G.prompts.every((_,k)=>ok(s.a[k],s.v[k]))){win.push(u);G.scores[u]=(G.scores[u]||0)+1}});
+    G.names=Object.fromEntries(o.map(id=>[id,nm(id)]));
     G.winners=win;G.scored=true;G.reviewRevision++;return;
   }
   if(m.t==="abort"&&!G.scored&&o.some(id=>S.departed.includes(id))){
@@ -578,6 +579,7 @@ function routeView(G){
 }
 const validCount=(G,s)=>G.prompts.filter((_,k)=>ok(s.a[k],s.v[k])).length;
 const countView=(G,s)=>h("span",{class:"count"},`${validCount(G,s)}/${G.prompts.length} gültig`);
+const reviewName=(G,id)=>G.scored?(G.names?.[id]||nm(id)):nm(id);
 function ratingView(G,k,i,place,send){
   const player=nm(G.order[i]),owner=heldOf(G,i),s=S.sheets[owner],p=G.prompts[k];
   const text=s.a[k]?.trim();
@@ -590,14 +592,27 @@ function ratingView(G,k,i,place,send){
     h("span",{class:"rating-state"},h("span",{ariaHidden:"true"},!text?"– ":valid?"✓ ":"✕ "),!text?"Unbeantwortet":valid?"Gültig":"Ungültig"),
     text&&h("b",{class:"ans"},s.a[k]));
 }
-function winnersView(G,animate,send){
+function winnersView(G,animate){
   const winners=G.winners||[];
   const title=winners.length>1?"Rundengewinner":winners.length?"Rundensieg":"Keine Punkte in dieser Runde";
   return h("section",{class:"card winners"+(animate?" winners-enter":""),id:"winners",tabIndex:-1,ariaLabel:title},h("h2",{},title),
     winners.length?h("ul",{class:"winner-list"},winners.map(id=>h("li",{class:"winner"},
-      h("strong",{},h("span",{ariaHidden:"true"},"🏆 "),nm(id)),countView(G,S.sheets[heldOf(G,G.order.indexOf(id))]),h("span",{},"+1 Punkt")))):
+      h("strong",{},h("span",{ariaHidden:"true"},"🏆 "),reviewName(G,id)),countView(G,S.sheets[heldOf(G,G.order.indexOf(id))]),h("span",{},"+1 Punkt")))):
       h("p",{},`Niemand hat einen Zettel mit ${G.prompts.length}/${G.prompts.length} gültigen Antworten. Ein Punkt wird nur für einen vollständig gültigen Zettel vergeben.`),
-    isHost?h("button",{id:"next-round",onclick:()=>send({t:"start"})},"Neue Runde"):h("p",{class:"mut"},"Warte auf die Spielleitung für die nächste Runde."));
+    isHost&&h("button",{id:"next-round",onclick:()=>{
+      if(S?.game!==G)return;
+      dispatch({t:"start",scope:scope(G)});
+      if(S.game===G)alert(G.notice||"Für eine neue Runde werden mindestens zwei Mitspielende benötigt.");
+    }},"Neue Runde starten"));
+}
+function overviewView(G,send){
+  const columns=h("thead",{},h("tr",{},h("th",{class:"t",scope:"col"},"Begriff"),
+    G.order.map((u,i)=>h("th",{scope:"col"},reviewName(G,u),h("br"),countView(G,S.sheets[heldOf(G,i)])))));
+  const rows=h("tbody",{},G.prompts.map((prompt,k)=>h("tr",{},
+    h("th",{class:"t",scope:"row"},h("span",{class:"lt"},prompt.l)," · ",prompt.c),
+    G.order.map((_,i)=>h("td",{},ratingView(G,k,i,"table",send))))));
+  return h("section",{class:"card"},h("h2",{id:"overview-heading"},"Gesamtübersicht"),
+    h("div",{class:"tw",id:"overview-scroll",role:"region",ariaLabel:"Gesamtübersicht",tabIndex:0},h("table",{class:"tb"},columns,rows)));
 }
 function helpView(){
   const steps=[
@@ -642,6 +657,7 @@ function render(){
   lastSheet=sheet;
   let celebrate=false;
   const G=S?.game;
+  const enteringResults=!status&&G?.scored&&!document.getElementById("winners");
   if(!status&&G?.scored&&G.winners?.length&&!seenWinners.includes(G.id)){
     celebrate=motion;
     seenWinners=[...seenWinners.slice(-63),G.id];st("qm-seen-winners",JSON.stringify(seenWinners));
@@ -654,19 +670,21 @@ function render(){
   lastPlayKey=play?.key;lastWaitingKey=play?.waiting;
   paintClock();
   const restore=f&&document.getElementById(f);
-  if(restore){
+  if(enteringResults)document.getElementById("winners")?.focus({preventScroll:true});
+  else if(restore){
     restore.focus({preventScroll:true});
     if(selection&&typeof restore.setSelectionRange==="function")restore.setSelectionRange(...selection);
   }else if(play&&["ans","submit-answer","skip-answer","entry-status"].includes(f)){
     (document.getElementById("ans")||document.getElementById("entry-status"))?.focus({preventScroll:true});
-  }else if(f==="score-round")document.getElementById("winners")?.focus({preventScroll:true});
-  else if(!f&&play&&matchMedia("(min-width:900px)").matches)document.getElementById("ans")?.focus({preventScroll:true});
+  }else if(!f&&play&&matchMedia("(min-width:900px)").matches)document.getElementById("ans")?.focus({preventScroll:true});
   const overview=document.getElementById("overview-scroll");
-  if(overview&&overviewLeft!=null)overview.scrollLeft=overviewLeft;
-  if(page&&top!=null&&page.scrollTop!==top)page.scrollTop=top;
+  if(overview&&overviewLeft!=null&&!enteringResults)overview.scrollLeft=overviewLeft;
+  if(page&&top!=null)page.scrollTop=enteringResults?0:top;
 }
 let confirmation=null;
 function view(pass,celebrate){
+  const G=S?.game;
+  if(!status&&G?.scored)return h("main",{id:"round-result",ariaLabel:"Rundenergebnis"},winnersView(G,celebrate),overviewView(G));
   const root=h("div",{class:S?.game.phase==="play"&&!status?"playing":""},h("h1",{},"Quizmeister"));
   if(err)root.append(h("div",{class:"card message no",role:"alert"},err,retry&&h("button",{class:"s",onclick:retry},"Erneut versuchen")));
   if(feedback&&(status||S?.game.phase!=="play"))root.append(h("p",{class:"card message",role:"status"},feedback));
@@ -678,7 +696,7 @@ function view(pass,celebrate){
     if(ls("qm-host-S"))root.append(h("div",{class:"card"},h("button",{class:"s",onclick:resume},"Letzten Raum "+ls("qm-host-code")+" fortsetzen")));
     return root;
   }
-  const G=S.game,sc=G.scores||{},o=G.order||[],P=S.players;
+  const sc=G.scores||{},o=G.order||[],P=S.players;
   const current=G.id?scope(G):null;
   const send=m=>dispatch({...m,scope:current});
   const armed=t=>confirmation?.t===t&&confirmation.scope===current;
@@ -691,14 +709,14 @@ function view(pass,celebrate){
     P.map(p=>h("span",{class:"chip"},p.name+": "+(sc[p.id]||0))));
   if(P.length&&G.phase!=="play")root.append(points);
   const departed=o.filter(id=>S.departed.includes(id));
-  const departureCard=departed.length&&!G.scored&&h("div",{class:"card",role:"status"},
+  const departureCard=departed.length&&h("div",{class:"card",role:"status"},
     departed.map(nm).join(", ")+" hat den Raum verlassen. Die Runde wartet auf die Rückkehr.",
     isHost&&h("button",{class:"s danger",onclick:()=>{
       if(confirm("Aktuelle Runde ohne Punktevergabe abbrechen? Bereits vergebene Punkte bleiben erhalten."))send({t:"abort"});
     }},"Runde ohne Punkte abbrechen"));
   if(departureCard&&G.phase!=="play")root.append(departureCard);
   if(G.phase!=="play"&&G.notice)root.append(h("p",{class:"card",role:"status"},G.notice));
-  if(G.phase==="lobby"||G.scored)root.append(settingsView(send));
+  if(G.phase==="lobby")root.append(settingsView(send));
   if(!G.phase||G.phase==="lobby"){
     root.append(helpView(),h("div",{class:"card"},h("div",{class:"mut"},"Raumcode"),h("div",{class:"code"},code||codeIn.toUpperCase()),h("b",{},"Warteraum"),h("p",{class:"mut"},"Die Reihenfolge, in der die Zettel weitergereicht werden, wird zu Beginn jeder Runde zufällig neu gemischt."),P.map((p,i)=>h("div",{class:"row"},h("span",{},(i+1)+". "+p.name))),isHost?(P.length>=2?h("button",{onclick:()=>send({t:"start"})},"Runde starten"):h("p",{class:"mut"},"Mindestens 2 Mitspielende nötig.")):h("p",{class:"mut"},"Warte, bis die Spielleitung die Runde startet.")));
     if(isHost){const hb=S.players.some(p=>p.id==="bot1");root.append(h("div",{class:"card"},h("button",{class:"s",onclick:()=>send({t:hb?"botdel":"botadd"})},hb?"🤖 Roboter entfernen":"🤖 Test-Roboter hinzufügen"),h("div",{class:"mut"},"Der Roboter schreibt Platzhalter-Antworten und lässt manchmal ein Feld frei. Gedacht zum Testen allein.")))}
@@ -742,21 +760,13 @@ function view(pass,celebrate){
     const vw=Math.max(0,Math.min(G.prompts.length-1,G.view||0)),pr=G.prompts[vw];
     root.append(h("div",{class:"card"},h("div",{class:"mut"},`Auswertung · Begriff ${vw+1} von ${G.prompts.length}`),
       h("div",{class:"prompt"},h("span",{class:"big"},pr.l),h("h2",{class:"cat"},pr.c)),
-      isHost&&!G.scored&&h("p",{class:"mut"},"Wähle eine Antwort, um ihre Gültigkeit zu ändern. Es zählt der Zettel, den man am Ende in der Hand hat."),
+      isHost&&h("p",{class:"mut"},"Wähle eine Antwort, um ihre Gültigkeit zu ändern. Es zählt der Zettel, den man am Ende in der Hand hat."),
       o.map((u,i)=>h("div",{},h("div",{class:"review-heading"},h("span",{},nm(u)),countView(G,S.sheets[heldOf(G,i)])),ratingView(G,vw,i,"single",send))),
       isHost?h("div",{class:"btns"},h("button",{id:"review-back",class:"s",onclick:()=>send({t:"view",k:vw-1})},"◀ Zurück"),
         h("button",{id:"review-next",class:"s",onclick:()=>send({t:"view",k:vw+1})},"Weiter ▶")):h("p",{class:"mut"},"Die Spielleitung blättert weiter.")));
-    if(G.scored)root.append(winnersView(G,celebrate,send));
-    else if(isHost&&!departed.length)root.append(h("button",{id:"score-round",onclick:()=>send({t:"score"})},"Punkte vergeben"));
-    const columns=h("thead",{},h("tr",{},h("th",{class:"t",scope:"col"},"Begriff"),
-      o.map((u,i)=>h("th",{scope:"col"},nm(u),h("br"),countView(G,S.sheets[heldOf(G,i)])))));
-    const rows=h("tbody",{},G.prompts.map((prompt,k)=>h("tr",{},
-      h("th",{class:"t",scope:"row"},h("span",{class:"lt"},prompt.l)," · ",prompt.c),
-      o.map((_,i)=>h("td",{},ratingView(G,k,i,"table",send))))));
-    root.append(h("section",{class:"card"},h("h2",{id:"overview-heading"},"Gesamtübersicht"),
-      h("div",{class:"tw",id:"overview-scroll",role:"region",ariaLabel:"Gesamtübersicht",tabIndex:0},h("table",{class:"tb"},columns,rows))));
+    if(isHost&&!departed.length)root.append(h("button",{id:"score-round",onclick:()=>send({t:"score"})},"Punkte vergeben"));
+    root.append(overviewView(G,send));
   }
-  if(G.scored)root.append(catsView(send,arm,armed));
   return root;
 }
 function settingsView(send){
