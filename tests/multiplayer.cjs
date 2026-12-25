@@ -19,7 +19,7 @@ function runMultiplayerTests(html, report) {
     return json(state);
   }
   function element(tag) {
-    return {tag,children:[],append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},focus(){}};
+    return {tag,children:[],replacements:0,append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v;this.replacements++},focus(){}};
   }
   function button(node,label){
     if(node.tag==='button'&&node.children.includes(label))return node;
@@ -28,6 +28,10 @@ function runMultiplayerTests(html, report) {
   function byId(node,id){
     if(node.id===id)return node;
     return node.children.filter(child=>typeof child==='object').map(child=>byId(child,id)).find(Boolean);
+  }
+  function byClass(node,name){
+    const here=node.className?.split(' ').includes(name)?[node]:[];
+    return [...here,...node.children.filter(child=>child&&typeof child==='object').flatMap(child=>byClass(child,name))];
   }
   function harness() {
     const clients=[], retained=new Map(), timers=[];
@@ -45,7 +49,12 @@ function runMultiplayerTests(html, report) {
     function browser(storage=new Map(),options={}) {
       const root=element('root');
       let connection;
-      const document={getElementById:key=>key==='app'?root:byId(root,key),createElement:element};
+      const document={activeElement:null,scrollingElement:{scrollTop:0},getElementById:key=>key==='app'?root:byId(root,key),createElement(tag){
+        const node=element(tag);
+        node.focus=()=>{document.activeElement=node};
+        if(tag==='input')node.setSelectionRange=(start,end,direction)=>Object.assign(node,{selectionStart:start,selectionEnd:end,selectionDirection:direction});
+        return node;
+      }};
       const localStorage={getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)};
       const mqtt=options.missingMqtt?undefined:{connect(url){
         assert(url.startsWith('wss://'),'WebSocket endpoint expected');
@@ -62,9 +71,9 @@ function runMultiplayerTests(html, report) {
       const device={copied:'',shared:'',reloads:0};
       const location={protocol:'https:',origin:'https://example.test',pathname:'/quiz/index.html',search:options.search||'',reload(){device.reloads++}};
       const navigator={clipboard:{async writeText(value){device.copied=value}},async share({url}){device.shared=url}};
-      const app=boot(document,localStorage,()=>({matches:false}),mqtt,setTimeout,t=>{if(t)t.cancelled=true},
+      const app=boot(document,localStorage,query=>({matches:query.includes('reduced-motion')?!!options.reducedMotion:!!options.wide}),mqtt,setTimeout,t=>{if(t)t.cancelled=true},
         {getRandomValues(values){values.fill(++id);return values}},()=>{dialog.calls++;return dialog.accept},{now:()=>now},location,navigator);
-      return {app,root,storage,dialog,device,disconnect:()=>connection.end(),reconnect:()=>connection.reconnect()};
+      return {app,root,storage,dialog,device,document,disconnect:()=>connection.end(),reconnect:()=>connection.reconnect()};
     }
     function room(categories,withGuest=true) {
       const host=browser(new Map(categories?[['qm-cats2',json(categories)]]:[]));
@@ -185,7 +194,11 @@ function runMultiplayerTests(html, report) {
       send(host,'settings',{length,seconds:0});h.tick();
       assert(guest.app.state.settings.length===length,'Rundenlänge synchronisiert');
       send(host,'start');h.tick();
-      for(let step=0;step<length;step++){submit(host,`Host ${step}`);submit(guest,`Gast ${step}`);h.tick()}
+      for(let step=0;step<length;step++){
+        const segments=byClass(host.root,'segment');
+        assert(segments.length===length&&segments.filter(s=>s.className.includes('complete')).length===step&&segments[step].ariaCurrent==='step','Segmentanzahl und Fortschrittszustände entsprechen der Rundenlänge');
+        submit(host,`Host ${step}`);submit(guest,`Gast ${step}`);h.tick();
+      }
       const state=host.app.state,g=state.game;
       assert(g.phase==='check'&&g.prompts.length===length&&Object.keys(state.history).length===length,'Ein Abschluss pro Begriff');
       for(const id of g.order){
@@ -204,7 +217,7 @@ function runMultiplayerTests(html, report) {
     byId(guest.root,'ans').oninput({target:{value:'Gastentwurf'}});h.tick();
     assert(!('pending' in guest.app.state)&&state.pending[guest.app.state.players.find(p=>p.name==='Gast').id]==='Gastentwurf','Entwurf bleibt bei Spielleitung');
     h.tick(6000);
-    assert(byId(host.root,'clock').className.includes('urgent')&&byId(guest.root,'clock').textContent===byId(host.root,'clock').textContent,'Verbundenen Browsern wird die gleiche Restzeit angezeigt');
+    assert(byId(host.root,'clock').className.includes('urgent')&&byId(guest.root,'clock-value').textContent===byId(host.root,'clock-value').textContent,'Verbundenen Browsern wird die gleiche Restzeit angezeigt');
     h.tick(9000);
     assert(g.step===1&&Object.values(state.sheets).some(s=>s.a[0]==='Gastentwurf')&&Object.values(state.sheets).some(s=>s.a[0]===''),'Entwurf automatisch abgegeben, leeres Feld bleibt leer');
     send(guest,'draft',{text:'Veralteter Entwurf'});h.tick();
@@ -230,7 +243,7 @@ function runMultiplayerTests(html, report) {
     host.disconnect();h.tick();
     const hostLeft=g.remainingMs;h.tick(16000);
     assert(g.deadlineAt===null&&g.remainingMs===hostLeft,'Unterbrechung der Spielleitung pausiert ebenfalls');
-    assert(byId(guest.root,'clock').textContent.includes('Warte auf Spielleitung'),'Gast extrapoliert ohne Spielleitung nicht dauerhaft weiter');
+    assert(byId(guest.root,'clock-label').textContent.includes('Warte auf Spielleitung'),'Gast extrapoliert ohne Spielleitung nicht dauerhaft weiter');
     host.reconnect();h.tick(2500);
     assert(g.deadlineAt!==null,'Countdown läuft wieder nach frischem Lebenszeichen');
     h.suspend(60000);
@@ -386,6 +399,72 @@ function runMultiplayerTests(html, report) {
     assert(json(guest.root).includes('Warte auf Antwort der Spielleitung'),'Beitritt zeigt den aktuellen Verbindungsschritt');
     h.tick(30000);
     assert(!guest.app.state&&button(guest.root,'Erneut versuchen')&&!json(guest.root).includes('spinner'),'Ein ausbleibender Raum kann erneut versucht werden');
+  });
+
+  test('Zettelroute zu zweit, gezielter Wechsel und reduzierte Bewegung',()=>{
+    const h=harness(),{host}=h.room(undefined,false);
+    const guest=h.browser(new Map(),{reducedMotion:true});guest.app.form('Gast',host.app.code);guest.app.joinRoom();h.tick();
+    send(host,'start');h.tick();
+    assert(byClass(host.root,'own').length===1&&json(byClass(host.root,'own')).includes('Host (du)'),'Eigener Platz in der echten Reihenfolge hervorgehoben');
+    assert(byId(host.root,'received-from').children[0]==='Dein Startzettel'&&byId(host.root,'passes-to').children[0]==='Weiter an Gast','Richtige Weitergabe bei zwei Personen');
+    assert(!byClass(host.root,'sheet-enter').length,'Startzettel erhält keine Wechselanimation');
+    submit(host,'Hostbegriff');submit(guest,'Gastbegriff');h.tick();
+    const paper=byId(host.root,'paper-sheet');
+    assert(byId(host.root,'received-from').children[0]==='Von Gast'&&json(paper).includes('Gastbegriff'),'Zettel stammt aus der richtigen Richtung');
+    assert(byClass(host.root,'sheet-enter').length===1&&!byClass(guest.root,'sheet-enter').length,'Nur tatsächlicher Wechsel animiert, reduzierte Bewegung berücksichtigt');
+    h.tick(3000);
+    assert(byId(host.root,'paper-sheet')===paper,'Gewöhnliche Synchronisation startet die Animation nicht neu');
+    send(host,'redraw');h.tick();
+    assert(!byClass(host.root,'sheet-enter').length&&json(byId(host.root,'paper-sheet')).includes('Gastbegriff'),'Neuziehen animiert den unveränderten Zettel nicht');
+  });
+
+  test('Countdown und Wartestatus erhalten Eingabeelement, Auswahl, Fokus und Scrollposition',()=>{
+    const h=harness(),{host,guest}=h.room();send(host,'settings',{length:3,seconds:30});send(host,'start');h.tick();
+    const ans=byId(host.root,'ans'),renders=host.root.replacements;
+    ans.focus();ans.value='Mein Entwurf';ans.setSelectionRange(2,7,'forward');ans.oninput({target:ans});host.document.scrollingElement.scrollTop=175;
+    submit(guest,'Gastbegriff');h.tick(7000);
+    assert(host.root.replacements===renders&&byId(host.root,'ans')===ans,'Wartestatus und Countdown aktualisieren nur ihre Bereiche');
+    assert(host.document.activeElement===ans&&ans.selectionStart===2&&host.document.scrollingElement.scrollTop===175,'Fokus, Auswahl und Scrollposition bleiben beim Ausfüllen erhalten');
+    button(host.root,'Einstellungen').onclick();
+    const restored=byId(host.root,'ans');
+    assert(restored.value==='Mein Entwurf'&&restored.selectionEnd===7&&host.document.activeElement===restored&&host.document.scrollingElement.scrollTop===175,'Auch ein notwendiger Neuaufbau erhält Entwurf und Auswahl');
+  });
+
+  test('Fünf Zettel mit zehn Begriffen, zugängliche Wertungen und gleichwertige Gewinner',()=>{
+    const h=harness(),{host,guest}=h.room();
+    const extra=[1,2,3].map(n=>{
+      const b=h.browser();b.app.form(`Gast ${n}`,host.app.code);b.app.joinRoom();h.tick();return b;
+    });
+    const players=[host,guest,...extra];
+    send(host,'settings',{length:10,seconds:0});send(host,'start');h.tick();
+    for(let k=0;k<10;k++){
+      players.forEach((b,j)=>k===1&&j===0?send(b,'submit',{skip:true}):submit(b,`Antwort ${k}-${j}`));h.tick();
+    }
+    const state=host.app.state,g=state.game,table=byId(host.root,'overview-scroll');
+    assert(table.tabIndex===0&&table.role==='region'&&byClass(table,'rating').length===50,'Mobil erreichbare Gesamtübersicht enthält 50 Wertungen');
+    assert(byClass(table,'blank').length===1&&json(byClass(table,'blank')).includes('Unbeantwortet'),'Leere Antwort wird eindeutig ausgewiesen');
+    const sheets=g.order.map((_,i)=>state.sheets[g.order[((i-9)%5+5)%5]]);
+    const full=sheets.findIndex(s=>s.a.every(Boolean));
+    const id=`rating-table-0-${full}`,rating=byId(host.root,id);
+    assert(rating.tag==='button'&&rating.type==='button'&&rating.ariaPressed==='true'&&rating.ariaLabel.includes('Gültigkeit umschalten'),'Bewertung ist ein beschrifteter nativer Umschaltbutton');
+    table.scrollLeft=240;rating.focus();rating.onclick();h.tick();
+    assert(host.document.activeElement===byId(host.root,id)&&byId(host.root,'overview-scroll').scrollLeft===240,'Tastaturfokus und horizontales Scrollen bleiben nach Änderung erhalten');
+    assert(byId(host.root,id).ariaPressed==='false'&&json(byId(host.root,id)).includes('Ungültig'),'Kreuz, Text und Tastaturzustand wechseln gemeinsam');
+    assert(json(guest.root).includes('Ungültig')&&json(guest.root).includes('9/10 gültig'),'Ungültig-Markierung und neue Anzahl werden synchronisiert');
+    send(host,'score');h.tick();
+    const winners=byId(host.root,'winners');
+    assert(byClass(winners,'winner').length>=3&&byClass(winners,'winner').every(w=>json(w).includes('10/10 gültig')&&json(w).includes('+1 Punkt')),'Alle Gewinner gleichwertig mit korrektem Ergebnis');
+    assert(winners.className.includes('winners-enter'),'Gewinneranimation beim ersten Ergebnis');
+    send(host,'view',{k:1});h.tick();
+    assert(!byId(host.root,'winners').className.includes('winners-enter')&&host.storage.get('qm-seen-winners').includes(g.id),'Kein erneutes Abspielen bei Auswertungswechsel oder erneutem Laden');
+  });
+
+  test('Auswertung ohne Gewinner erklärt fehlende Punkte',()=>{
+    const h=harness(),{host,guest}=h.room();send(host,'settings',{length:3,seconds:0});send(host,'start');h.tick();
+    for(let i=0;i<3;i++){send(host,'submit',{skip:true});send(guest,'submit',{skip:true});h.tick()}
+    send(host,'score');h.tick();
+    const summary=byId(guest.root,'winners');
+    assert(json(summary).includes('Niemand hat einen Zettel mit 3/3 gültigen Antworten')&&!json(summary).includes('+1 Punkt')&&!summary.className.includes('winners-enter'),'Punktregel bei vollständig leeren Zetteln klar, ohne Gewinneranimation');
   });
 }
 

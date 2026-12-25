@@ -8,42 +8,70 @@
 html,body{margin:0;min-height:100%;background:linear-gradient(160deg,var(--bg),var(--bg2)) fixed;color:var(--fg);font:19px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #app{max-width:560px;margin:0 auto;padding:18px 16px 44px}
 h1{font-size:1.9rem;margin:.2em 0 .5em;font-weight:800;letter-spacing:-.02em}
-.card{background:var(--card);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--bd);border-radius:22px;padding:18px;margin:14px 0;box-shadow:var(--sh);animation:in .25s ease}
-@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.big{font-size:7rem;font-weight:900;color:var(--ac);line-height:1}
-.cat{font-size:2.4rem;font-weight:800;line-height:1.15}
-.ans{font-size:1.4rem}.lt{color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:clamp(12px,4vw,20px);margin:12px 0;box-shadow:var(--sh);min-width:0}
+.big{font-size:clamp(4.5rem,15vw,7.25rem);font-weight:900;color:var(--ac);line-height:.95}
+.cat{font-size:clamp(1.35rem,5vw,2.4rem);font-weight:800;line-height:1.15;overflow-wrap:anywhere;margin:0}
+.ans,.lt{overflow-wrap:anywhere}.lt{color:var(--ac)}
+h2{font-size:1.15rem;line-height:1.25;margin:0 0 .65rem}
 .mut{color:var(--mut);font-size:.9rem}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1px solid var(--bd);background:var(--card);border-radius:99px;padding:4px 14px;font-size:.95rem;font-weight:600;box-shadow:var(--sh)}
+.chip{border:1px solid var(--bd);background:var(--card);border-radius:99px;padding:4px 14px;font-size:.95rem;font-weight:600;box-shadow:var(--sh);max-width:100%;overflow-wrap:anywhere}
 input{width:100%;box-sizing:border-box;font:inherit;font-size:1.4rem;padding:14px 16px;border-radius:16px;border:1.5px solid var(--bd);background:var(--card);color:var(--fg);margin:10px 0}
 input:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 4px rgba(124,92,255,.22)}
 select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:4px;max-width:100%}
-.clock{font-weight:800;font-variant-numeric:tabular-nums;margin:8px 0}
-.clock.urgent{color:var(--no)}
+.clock{min-inline-size:6.25rem;text-align:center;border-radius:12px;padding:6px;background:var(--bg);color:var(--ac);font-weight:800;font-variant-numeric:tabular-nums}
+.clock.urgent{background:var(--bg);color:var(--no);box-shadow:inset 0 0 0 1px currentColor}
+.clock-label{display:block;color:var(--mut);font-size:.68rem;line-height:1.15;min-block-size:2.3em}
+.clock-value{font-size:1.35rem;line-height:1.15;white-space:nowrap}
 .loading{display:flex;align-items:center;gap:12px}
 .spinner{display:inline-block;width:20px;height:20px;flex:none;border:3px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:spin .85s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
 button{font:inherit;font-weight:700;padding:16px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:var(--on);width:100%;margin:8px 0;box-shadow:0 6px 16px rgba(108,61,240,.28);transition:transform .08s}
 button:active{transform:scale(.98)}
 button.s{background:transparent;color:var(--fg);border:1.5px solid var(--bd);box-shadow:none;width:auto;padding:8px 18px;margin:0;border-radius:99px}
+button:focus-visible,.tw:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--bd)}
 .ok{color:var(--ok);font-weight:800}.no{color:var(--no);font-weight:800}
-.tw{overflow-x:auto;padding:8px}
-.tb{border-collapse:separate;border-spacing:6px;min-width:100%}
-.tb th{font-weight:800;text-align:center;padding:6px 8px;white-space:nowrap}
-.tb th.t{position:sticky;left:0;z-index:1;background:var(--bg);text-align:left;white-space:normal;min-width:110px;border-radius:12px;font-size:1.1rem}
-.tb th.t .lt{font-size:2rem;font-weight:900}
-.tb td{min-width:110px;padding:12px 8px;border-radius:12px;text-align:center;font-size:1.3rem;font-weight:700}
-.gv{background:rgba(18,128,92,.18)}.gx{background:rgba(214,51,108,.16)}
-.tap{cursor:pointer}
+.tw{overflow-x:auto;max-width:100%;padding:4px;scroll-padding-inline:6.5rem 8px}
+.tb{border-collapse:separate;border-spacing:4px;min-width:100%;table-layout:fixed;font-size:.86rem}
+.tb th{font-weight:800;text-align:start;padding:4px;overflow-wrap:anywhere}
+.tb th.t{position:sticky;left:0;z-index:1;background:var(--bg);min-width:6.5rem;max-width:6.5rem;border-radius:8px}
+.tb td,.tb th:not(.t){min-width:7rem;max-width:11rem;vertical-align:top}
+.tb td{padding:0}
 .code{font-size:2.6rem;font-weight:900;letter-spacing:.25em;color:var(--ac)}
-.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.ar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;margin:8px 0}
-.ar span{font-weight:600}
-.wide{display:none}
-@media(min-width:900px){#app{max-width:980px;padding:28px 24px 60px}.duo{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.wide{display:block}.big{font-size:9rem}.cat{font-size:3rem}h1{font-size:2.4rem}button:hover{filter:brightness(1.07)}button.s:hover{border-color:var(--ac)}.tap:hover{filter:brightness(.93)}}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.room-toolbar{margin:8px 0 12px}.room-toolbar>.btns{margin:4px 0;gap:6px}
+.room-toolbar button.s{font-size:.85rem;padding:7px 12px;min-height:44px}
+.playing h1{font-size:1.55rem;line-height:1.15;margin:0 0 8px}
+@media(max-width:480px){.playing .room-toolbar button.s{font-size:.8rem;padding-inline:8px}.playing .room-toolbar{margin-bottom:8px}}
+.chips.play-scores .chip{box-shadow:none;padding:2px 9px;font-size:.81rem}
+.progress{display:flex;gap:4px;list-style:none;padding:0;margin:6px 0 14px}
+.segment{flex:1;height:6px;border-radius:5px;background:var(--bd)}
+.segment.complete{background:var(--ac)}.segment.current{background:var(--ac2);outline:1px solid var(--ac);outline-offset:1px}
+.task-top,.prompt,.handoff,.review-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.prompt{justify-content:flex-start;align-items:center;margin:10px 0}.prompt .cat{min-width:0}
+.route{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0;margin:10px 0;list-style:none}
+.route li{display:flex;align-items:center;gap:5px;max-width:100%;font-size:.84rem}
+.route-name{padding:2px 6px;border-radius:9px;overflow-wrap:anywhere;min-width:0}
+.route .own .route-name{background:var(--bg);color:var(--ac);font-weight:800;outline:1px solid var(--ac)}
+.initial{display:inline-grid;place-items:center;min-width:1.65rem;min-height:1.65rem;border-radius:50%;background:var(--bg2);color:var(--ac);font-weight:800}
+.handoff{align-items:flex-start;font-size:.88rem;margin:10px 0}.handoff>span{min-width:0;overflow-wrap:anywhere}
+.sheet{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin:10px 0}
+.sheet dl{margin:0}.sheet .row{align-items:baseline;gap:12px;font-size:.88rem}.sheet dd{margin:0;min-width:0;overflow-wrap:anywhere;text-align:end;font-weight:700}.sheet dt{min-width:0;overflow-wrap:anywhere}
+.entry-actions button{margin:4px 0}.entry-actions .s{margin-top:4px}
+.review-heading{margin-top:10px;font-weight:750}.review-heading>span:first-child{min-width:0;overflow-wrap:anywhere}
+.count{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:800;color:var(--ac)}
+.rating,button.rating{display:grid;gap:2px;text-align:start;min-width:0;padding:8px 10px;border:1px solid transparent;border-radius:10px;margin:3px 0;font:inherit;color:var(--fg);box-shadow:none;overflow-wrap:anywhere}
+.rating.valid{background:rgba(18,128,92,.12)}.rating.invalid{background:rgba(214,51,108,.12)}.rating.blank{background:var(--bg);color:var(--mut)}
+.rating-state{font-size:.8rem;font-weight:800}.valid .rating-state{color:var(--ok)}.invalid .rating-state{color:var(--no)}
+button.rating{cursor:pointer;border-color:var(--bd)}
+.winners{border-color:var(--ac)}.winner-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px;padding:0;list-style:none}
+.winner{background:var(--bg);border-radius:12px;padding:10px;overflow-wrap:anywhere}.winner strong,.winner .count{display:block}
+.sheet-enter{animation:sheet-enter .24s ease-out both}.winners-enter{animation:winners-enter .32s ease-out both}
+@keyframes sheet-enter{from{opacity:.68;transform:translateX(10px)}to{opacity:1;transform:none}}
+@keyframes winners-enter{from{opacity:.75;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.spinner,.sheet-enter,.winners-enter{animation:none}button{transition:none}}
+@media(min-width:900px){#app{max-width:980px;padding:28px 24px 60px}.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:min-content auto;grid-template-areas:"task entry" "route entry";column-gap:18px;align-items:start}.task-card{grid-area:task}.entry-card{grid-area:entry}.route-card{grid-area:route}h1{font-size:2.4rem}button:hover{filter:brightness(1.07)}button.s:hover,button.rating:hover{border-color:var(--ac)}}
 </style></head><body><div id="app"></div>
 <script id="mqtt-lib" async src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" onerror="this.dataset.failed='true'"></script>
 <script>
@@ -470,9 +498,12 @@ function paintClock(){
   const seconds=Math.ceil((displayTime()??0)/1000);
   const missingHost=!isHost&&clockSample?.running&&Date.now()-clockSample.at>=LEASE;
   const paused=isHost?S.game.deadlineAt==null:!clockSample?.running;
-  const text=(missingHost?"Warte auf Spielleitung · ":paused?"Zeit pausiert · ":"Restzeit · ")+seconds+" s";
-  if(e.textContent!==text)e.textContent=text;
-  e.className="clock"+(seconds<=10?" urgent":"");
+  const label=document.getElementById("clock-label"),value=document.getElementById("clock-value");
+  const text=missingHost?"Warte auf Spielleitung":paused?"Zeit pausiert":"Restzeit";
+  if(label.textContent!==text)label.textContent=text;
+  if(value.textContent!==seconds+" s")value.textContent=seconds+" s";
+  const style="clock"+(seconds<=10?" urgent":"");
+  if(e.className!==style)e.className=style;
 }
 async function copyInvitation(){
   const url=invitation();if(!url)return;
@@ -488,14 +519,14 @@ async function shareInvitation(){
 }
 function roomControls(send){
   const url=invitation();
-  const menu=h("div",{class:"card"},h("div",{class:"btns"},
-    isHost?h("button",{class:"s",onclick:()=>{showSettings=!showSettings;render()},ariaExpanded:String(showSettings)},"Einstellungen"):null,
-    url&&S.game.phase!=="lobby"&&h("button",{class:"s",onclick:()=>{showInvite=!showInvite;render()},ariaExpanded:String(showInvite)},"Einladen"),
-    h("button",{class:"s",onclick:isHost?closeRoom:leaveRoom},isHost?"Raum beenden":"Raum verlassen")));
+  const menu=h("nav",{class:S.game.phase==="lobby"?"card":"room-toolbar",ariaLabel:"Raumaktionen"},h("div",{class:"btns"},
+    isHost?h("button",{id:"room-settings",class:"s",onclick:()=>{showSettings=!showSettings;render()},ariaExpanded:String(showSettings)},"Einstellungen"):null,
+    url&&S.game.phase!=="lobby"&&h("button",{id:"invite-toggle",class:"s",onclick:()=>{showInvite=!showInvite;render()},ariaExpanded:String(showInvite)},"Einladen"),
+    h("button",{id:"leave-room",class:"s",onclick:isHost?closeRoom:leaveRoom},isHost?"Raum beenden":"Raum verlassen")));
   if(url&&(S.game.phase==="lobby"||showInvite))menu.append(h("input",{id:"invite-url",value:url,readOnly:true,ariaLabel:"Einladungslink"}),
-    h("div",{class:"btns"},h("button",{class:"s",onclick:copyInvitation},"Einladungslink kopieren"),
-      typeof navigator.share==="function"&&h("button",{class:"s",onclick:shareInvitation},"Link teilen")));
-  if(isHost&&showSettings)menu.append(h("button",{class:"s",onclick:()=>{
+    h("div",{class:"btns"},h("button",{id:"invite-copy",class:"s",onclick:copyInvitation},"Einladungslink kopieren"),
+      typeof navigator.share==="function"&&h("button",{id:"invite-share",class:"s",onclick:shareInvitation},"Link teilen")));
+  if(isHost&&showSettings)menu.append(h("button",{id:"reset-scores",class:"s",onclick:()=>{
     if(confirm("Punkte zurücksetzen und in den Warteraum wechseln? Gespielte Kombinationen bleiben gespeichert."))send({t:"reset"});
   }},"Punkte zurücksetzen"));
   return menu;
@@ -508,24 +539,118 @@ function waitingView(G){
   const left=G.order.filter(id=>S.departed.includes(id)).map(nm);
   const offline=G.order.filter(id=>missing.has(id)).map(nm);
   const reasons=[left.length&&`Raum verlassen: ${left.join(", ")}.`,offline.length&&`Verbindung unterbrochen: ${offline.join(", ")}.`].filter(Boolean).join(" ");
-  return h("div",{class:"card"},h("b",{},`${count} von ${G.order.length} haben abgegeben`),
+  const notice=G.redrawConfirmationFor===me?"Inzwischen liegen Antworten vor. Bitte wähle das Neuziehen erneut und bestätige es.":G.notice;
+  return h("div",{id:"waiting",class:"card"},h("h2",{},"Abgaben"),h("b",{role:"status"},`${count} von ${G.order.length} haben abgegeben`),
     G.order.map(id=>h("div",{class:"row"},h("span",{},nm(id)),h("span",{class:submitted(G,id)?"ok":"mut"},
       [submitted(G,id)?"Abgegeben":"Antwort ausstehend",S.departed.includes(id)?"Raum verlassen":missing.has(id)?"Verbindung unterbrochen":""].filter(Boolean).join(" · ")))),
-    pause&&h("p",{class:"mut"},`Zeit pausiert. ${reasons||"Warte auf die Verbindung zur Spielleitung."}`));
+    pause&&h("p",{class:"mut"},`Zeit pausiert. ${reasons||"Warte auf die Verbindung zur Spielleitung."}`),
+    notice&&h("p",{class:"mut",role:"status"},notice),feedback&&h("p",{class:"mut",role:"status"},feedback));
+}
+function progressView(G){
+  return h("ol",{class:"progress",ariaLabel:`Fortschritt: Begriff ${G.step+1} von ${G.prompts.length}`},
+    G.prompts.map((_,k)=>{
+      const state=k<G.step?"abgeschlossen":k===G.step?"aktuell":"ausstehend";
+      return h("li",{class:"segment"+(k<G.step?" complete":k===G.step?" current":""),ariaLabel:`Begriff ${k+1}: ${state}`,ariaCurrent:k===G.step?"step":"false"});
+    }));
+}
+function handoffView(G,i,last){
+  const order=G.order,n=order.length;
+  const from=G.step?nm(order[(i+n-1)%n]):null;
+  const to=last?null:nm(order[(i+1)%n]);
+  return h("div",{class:"handoff"},h("span",{id:"received-from"},from?"Von "+from:"Dein Startzettel"),
+    h("span",{id:"passes-to"},to?"Weiter an "+to:"Letzter Begriff"));
+}
+function routeView(G){
+  const order=G.order,n=order.length;
+  const names=order.map(nm);
+  return h("ol",{class:"route",ariaLabel:`Zettelreihenfolge: ${[...names,names[0]].join(" → ")}`},
+    order.map((id,k)=>{
+      const initials=names[k].trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]||"").join("").toLocaleUpperCase("de");
+      return h("li",{class:id===me?"own":""},h("span",{class:"initial",ariaHidden:"true"},initials),
+        h("span",{class:"route-name"},names[k]+(id===me?" (du)":"")),h("span",{ariaHidden:"true"},k+1<n?"→":"↻"));
+    }));
+}
+const validCount=(G,s)=>G.prompts.filter((_,k)=>ok(s.a[k],s.v[k])).length;
+const countView=(G,s)=>h("span",{class:"count"},`${validCount(G,s)}/${G.prompts.length} gültig`);
+function ratingView(G,k,i,place,send){
+  const player=nm(G.order[i]),owner=heldOf(G,i),s=S.sheets[owner],p=G.prompts[k];
+  const text=s.a[k]?.trim();
+  const valid=ok(s.a[k],s.v[k]);
+  const kind=!text?"blank":valid?"valid":"invalid",editable=isHost&&!G.scored&&!!text;
+  const props={class:"rating "+kind};
+  if(editable)Object.assign(props,{id:`rating-${place}-${k}-${i}`,type:"button",ariaPressed:String(valid),
+    ariaLabel:`Gültigkeit umschalten für ${player}, ${p.c} mit ${p.l}: ${text}`,onclick:()=>send({t:"tog",ow:owner,k})});
+  return h(editable?"button":"div",props,
+    h("span",{class:"rating-state"},h("span",{ariaHidden:"true"},!text?"– ":valid?"✓ ":"✕ "),!text?"Unbeantwortet":valid?"Gültig":"Ungültig"),
+    text&&h("b",{class:"ans"},s.a[k]));
+}
+function winnersView(G,animate,send){
+  const winners=G.winners||[];
+  const title=winners.length>1?"Rundengewinner":winners.length?"Rundensieg":"Keine Punkte in dieser Runde";
+  return h("section",{class:"card winners"+(animate?" winners-enter":""),id:"winners",tabIndex:-1,ariaLabel:title},h("h2",{},title),
+    winners.length?h("ul",{class:"winner-list"},winners.map(id=>h("li",{class:"winner"},
+      h("strong",{},h("span",{ariaHidden:"true"},"🏆 "),nm(id)),countView(G,S.sheets[heldOf(G,G.order.indexOf(id))]),h("span",{},"+1 Punkt")))):
+      h("p",{},`Niemand hat einen Zettel mit ${G.prompts.length}/${G.prompts.length} gültigen Antworten. Ein Punkt wird nur für einen vollständig gültigen Zettel vergeben.`),
+    isHost?h("button",{id:"next-round",onclick:()=>send({t:"start"})},"Neue Runde"):h("p",{class:"mut"},"Warte auf die Spielleitung für die nächste Runde."));
+}
+let lastPlayKey=null,lastWaitingKey=null,lastSheet=null;
+let seenWinners=[];
+try{const saved=JSON.parse(ls("qm-seen-winners"));if(Array.isArray(saved))seenWinners=saved}catch(e){}
+function playRenderState(){
+  const G=S?.game;
+  if(status||G?.phase!=="play")return null;
+  const i=G.order.indexOf(me);
+  const sheet=i<0?null:{round:G.id,step:G.step,owner:sheetAt(G.order,i,G.step)};
+  const key=JSON.stringify([scope(G),me,submitted(G,me),S.players,G.scores,S.departed,showInvite,showSettings,err]);
+  const waiting=JSON.stringify([G.order.map(id=>submitted(G,id)),S.disconnected,G.deadlineAt==null,
+    Date.now()-lastHostAt>=LEASE&&!isHost,G.notice,G.redrawConfirmationFor,feedback]);
+  return {key,waiting,sheet};
 }
 function render(){
-  const f=document.activeElement&&document.activeElement.id;
   const active=S?.game.phase==="play"?scope(S.game):null;
   if(draftScope!==active){draft="";draftScope=active}
-  app.replaceChildren(view());
+  const play=playRenderState();
+  if(play&&play.key===lastPlayKey){
+    if(play.waiting!==lastWaitingKey){
+      document.getElementById("waiting").replaceChildren(...waitingView(S.game).children);
+      lastWaitingKey=play.waiting;
+    }
+    paintClock();return;
+  }
+  const motion=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sheet=play?.sheet;
+  const pass=motion&&lastSheet&&sheet&&sheet.round===lastSheet.round&&sheet.step>lastSheet.step&&sheet.owner!==lastSheet.owner;
+  lastSheet=sheet;
+  let celebrate=false;
+  const G=S?.game;
+  if(!status&&G?.scored&&G.winners?.length&&!seenWinners.includes(G.id)){
+    celebrate=motion;
+    seenWinners=[...seenWinners.slice(-63),G.id];st("qm-seen-winners",JSON.stringify(seenWinners));
+  }
+  const focused=document.activeElement,f=focused?.id;
+  const selection=typeof focused?.selectionStart==="number"?[focused.selectionStart,focused.selectionEnd,focused.selectionDirection]:null;
+  const page=document.scrollingElement,top=page?.scrollTop;
+  const overviewLeft=document.getElementById("overview-scroll")?.scrollLeft;
+  app.replaceChildren(view(pass,celebrate));
+  lastPlayKey=play?.key;lastWaitingKey=play?.waiting;
   paintClock();
-  const i=f&&document.getElementById(f);if(i)i.focus();else if(!f){const a=document.getElementById("ans");if(a&&matchMedia("(min-width:900px)").matches)a.focus()}
+  const restore=f&&document.getElementById(f);
+  if(restore){
+    restore.focus({preventScroll:true});
+    if(selection&&typeof restore.setSelectionRange==="function")restore.setSelectionRange(...selection);
+  }else if(play&&["ans","submit-answer","skip-answer","entry-status"].includes(f)){
+    (document.getElementById("ans")||document.getElementById("entry-status"))?.focus({preventScroll:true});
+  }else if(f==="score-round")document.getElementById("winners")?.focus({preventScroll:true});
+  else if(!f&&play&&matchMedia("(min-width:900px)").matches)document.getElementById("ans")?.focus({preventScroll:true});
+  const overview=document.getElementById("overview-scroll");
+  if(overview&&overviewLeft!=null)overview.scrollLeft=overviewLeft;
+  if(page&&top!=null&&page.scrollTop!==top)page.scrollTop=top;
 }
 let confirmation=null;
-function view(){
-  const root=h("div",{},h("h1",{},"Quizmeister"));
+function view(pass,celebrate){
+  const root=h("div",{class:S?.game.phase==="play"&&!status?"playing":""},h("h1",{},"Quizmeister"));
   if(err)root.append(h("div",{class:"card no",role:"alert"},err,retry&&h("button",{class:"s",onclick:retry},"Erneut versuchen")));
-  if(feedback)root.append(h("p",{class:"card",role:"status"},feedback));
+  if(feedback&&(status||S?.game.phase!=="play"))root.append(h("p",{class:"card",role:"status"},feedback));
   if(status){root.append(h("div",{class:"card loading",role:"status"},h("span",{class:"spinner",ariaHidden:"true"}),status));return root}
   if(!S){
     root.append(h("div",{class:"card"},h("b",{},"Dein Name"),h("input",{id:"nm",value:nameIn,placeholder:"Name",oninput:e=>{nameIn=e.target.value}})));
@@ -543,13 +668,16 @@ function view(){
     confirmation=null;send({t});
   };
   root.append(roomControls(send));
-  if(P.length)root.append(h("div",{class:"chips"},P.map(p=>h("span",{class:"chip"},p.name+": "+(sc[p.id]||0)))));
+  const points=h("div",{class:"chips"+(G.phase==="play"?" play-scores":""),ariaLabel:"Punktestand"},
+    P.map(p=>h("span",{class:"chip"},p.name+": "+(sc[p.id]||0))));
+  if(P.length&&G.phase!=="play")root.append(points);
   const departed=o.filter(id=>S.departed.includes(id));
-  if(departed.length&&!G.scored)root.append(h("div",{class:"card",role:"status"},
+  const departureCard=departed.length&&!G.scored&&h("div",{class:"card",role:"status"},
     departed.map(nm).join(", ")+" hat den Raum verlassen. Die Runde wartet auf die Rückkehr.",
     isHost&&h("button",{class:"s",onclick:()=>{
       if(confirm("Aktuelle Runde ohne Punktevergabe abbrechen? Bereits vergebene Punkte bleiben erhalten."))send({t:"abort"});
-    }},"Runde ohne Punkte abbrechen")));
+    }},"Runde ohne Punkte abbrechen"));
+  if(departureCard&&G.phase!=="play")root.append(departureCard);
   if(G.phase!=="play"&&G.notice)root.append(h("p",{class:"card",role:"status"},G.notice));
   if(G.phase==="lobby"||G.scored)root.append(settingsView(send));
   if(!G.phase||G.phase==="lobby"){
@@ -557,37 +685,57 @@ function view(){
     if(isHost){const hb=S.players.some(p=>p.id==="bot1");root.append(h("div",{class:"card"},h("button",{class:"s",onclick:()=>send({t:hb?"botdel":"botadd"})},hb?"🤖 Roboter entfernen":"🤖 Test-Roboter hinzufügen"),h("div",{class:"mut"},"Der Roboter schreibt Platzhalter-Antworten und lässt manchmal ein Feld frei. Gedacht zum Testen allein.")))}
     root.append(catsView(send,arm,armed));
   }else if(G.phase==="play"){
-    if(G.remainingMs!=null)root.append(h("div",{id:"clock",class:"clock",role:"timer"}));
-    root.append(waitingView(G));
-    const i=o.indexOf(me);
-    if(i<0)root.append(h("div",{class:"card"},"Eine Runde läuft gerade. Du bist in der nächsten dabei."));
+    const i=o.indexOf(me),p=G.prompts[G.step],last=G.step+1===G.prompts.length;
+    const redraw=t=>()=>{
+      if(scope(S.game)!==current)return;
+      const confirmed=isHost?hasAnswers(S.game):S.currentAnswers;
+      if(confirmed&&!confirm("Beim Neuziehen werden die Antworten für diesen Begriff gelöscht. Möchtest du neu ziehen?"))return;
+      send({t,confirmed});
+    };
+    const clock=G.remainingMs!=null&&h("div",{id:"clock",class:"clock",role:"timer"},
+      h("span",{id:"clock-label",class:"clock-label"}),h("span",{id:"clock-value",class:"clock-value"}));
+    const task=h("div",{class:"card task-card"},h("div",{class:"task-top"},h("div",{},
+      h("div",{class:"mut"},"Runde "+G.round),h("b",{},`Begriff ${G.step+1} von ${G.prompts.length}`)),clock),progressView(G),
+      h("div",{class:"prompt"},h("span",{class:"big"},p.l),h("h2",{class:"cat"},p.c)));
+    const route=h("div",{class:"card route-card"},h("h2",{},"Zettelreihenfolge"),routeView(G),
+      i>=0&&h("div",{class:"btns"},h("button",{id:"redraw-letter",class:"s",onclick:redraw("redraw")},"Anderen Buchstaben ziehen"),
+        h("button",{id:"redraw-category",class:"s",onclick:redraw("redrawcat")},"Anderen Begriff ziehen")));
+    const entry=h("div",{class:"card entry-card"},h("h2",{},"Dein aktueller Zettel"));
+    if(i<0)entry.replaceChildren(h("p",{},"Eine Runde läuft gerade. Du bist in der nächsten dabei."));
     else{
-      const n=o.length,ow=sheetAt(o,i,G.step),s=S.sheets[ow],p=G.prompts[G.step],mine=submitted(G,me),last=G.step+1===G.prompts.length;
-      const redraw=t=>()=>{
-        if(scope(S.game)!==current)return;
-        const confirmed=isHost?hasAnswers(S.game):S.currentAnswers;
-        if(confirmed&&!confirm("Beim Neuziehen werden die Antworten für diesen Begriff gelöscht. Möchtest du neu ziehen?"))return;
-        send({t,confirmed});
-      };
-      const notice=G.redrawConfirmationFor===me?"Inzwischen liegen Antworten vor. Bitte wähle das Neuziehen erneut und bestätige es.":G.notice;
-      const pcard=h("div",{class:"card"},h("div",{class:"mut"},"Runde "+G.round+" · Begriff "+(G.step+1)+" von "+G.prompts.length),h("div",{class:"big"},p.l),h("div",{class:"cat"},p.c),h("div",{class:"btns"},h("button",{class:"s",onclick:redraw("redraw")},"Anderen Buchstaben ziehen"),h("button",{class:"s",onclick:redraw("redrawcat")},"Anderen Begriff ziehen")),notice&&h("p",{class:"mut",role:"status"},notice),h("div",{class:"mut"},"Reihenfolge: "+o.map(nm).join(" → ")+" → "+nm(o[0])));
-      const prev=G.prompts.slice(0,G.step).map((_,k)=>k);
+      const s=S.sheets[sheetAt(o,i,G.step)];
+      entry.append(handoffView(G,i,last));
       const sub=skip=>{if(draftScope!==current||(!skip&&!draft.trim()))return;const text=draft;draft="";send({t:"submit",text,skip})};
       const input=e=>{draft=e.target.value;if(G.remainingMs!=null)send({t:"draft",text:draft})};
-      const icard=mine?h("div",{class:"card"},"Deine Antwort ist abgegeben."):h("div",{class:"card"},prev.length>0&&h("div",{},h("div",{class:"mut"},"Auf deinem Zettel steht schon:"),prev.map(k=>h("div",{class:"row"},h("span",{},G.prompts[k].l+" · "+G.prompts[k].c),h("b",{},s.a[k]||"–")))),h("input",{id:"ans",value:draft,placeholder:p.c+" mit "+p.l,autocomplete:"off",oninput:input,onkeydown:e=>{if(e.key==="Enter")sub(false)}}),h("button",{onclick:()=>sub(false)},!last?"Fertig, Zettel weiterreichen":"Fertig"),h("button",{class:"s",onclick:()=>sub(true)},"Mir fällt nichts ein, weiter"),!last&&h("div",{class:"mut"},"Danach geht dein Zettel an "+nm(o[(i+1)%n])+"."));
-      root.append(h("div",{class:"duo"},pcard,icard));
+      if(submitted(G,me))entry.append(h("p",{id:"entry-status",class:"ok",tabIndex:-1},"Deine Antwort ist abgegeben."));
+      else entry.append(h("div",{class:"entry-actions"},h("input",{id:"ans",value:draft,placeholder:p.c+" mit "+p.l,
+        ariaLabel:"Antwort: "+p.c+" mit "+p.l,autocomplete:"off",oninput:input,onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)sub(false)}}),
+        h("button",{id:"submit-answer",onclick:()=>sub(false)},!last?"Fertig, Zettel weiterreichen":"Fertig"),
+        h("button",{id:"skip-answer",class:"s",onclick:()=>sub(true)},"Mir fällt nichts ein, weiter")));
+      entry.append(h("div",{id:"paper-sheet",class:"sheet"+(pass?" sheet-enter":"")},
+        G.step?h("dl",{},G.prompts.slice(0,G.step).map((pr,k)=>h("div",{class:"row"},
+          h("dt",{},h("b",{class:"lt"},pr.l)," · ",pr.c),h("dd",{},s.a[k]||"Unbeantwortet")))):
+          h("span",{class:"mut"},"Auf diesem Zettel stehen noch keine Antworten.")));
     }
+    root.append(h("div",{class:"duo"},task,entry,route),waitingView(G),points);
+    if(departureCard)root.append(departureCard);
   }else{
-    const vw=Math.max(0,Math.min(G.prompts.length-1,G.view||0)),pr0=G.prompts[vw],tp0=isHost&&!G.scored;
-    root.append(h("div",{class:"card"},h("div",{class:"mut"},"Auswertung · Begriff "+(vw+1)+" von "+G.prompts.length),h("div",{class:"big"},pr0.l),h("div",{class:"cat"},pr0.c),o.map((u,i)=>{const ow=heldOf(G,i),s2=S.sheets[ow],v=ok(s2.a[vw],s2.v[vw]);return h("div",{class:"ar "+(v?"gv":"gx")+(tp0?" tap":""),onclick:tp0?()=>send({t:"tog",ow,k:vw}):null},h("span",{},nm(u)),h("b",{class:"ans"},s2.a[vw]||"–"))}),isHost?h("div",{class:"btns"},h("button",{class:"s",onclick:()=>send({t:"view",k:vw-1})},"◀ Zurück"),h("button",{class:"s",onclick:()=>send({t:"view",k:vw+1})},"Weiter ▶")):h("p",{class:"mut"},"Die Spielleitung blättert weiter."),tp0&&h("div",{class:"mut"},"Tippe auf eine Antwort, um sie als gültig (grün) oder ungültig (rot) zu werten. Es zählt der Zettel, den man am Ende in der Hand hat.")));
-    const T=h("table",{class:"tb"});
-    T.append(h("tr",{},h("th",{class:"t"},"Begriff"),o.map((u,i)=>{const s2=S.sheets[heldOf(G,i)],all=G.prompts.every((_,k)=>ok(s2.a[k],s2.v[k]));return h("th",{},nm(u)+(all?" 🏆":""))})));
-    G.prompts.forEach((pr,k)=>{
-      T.append(h("tr",{},h("th",{class:"t"},h("span",{class:"lt"},pr.l),h("br"),pr.c),o.map((u,i)=>{const ow=heldOf(G,i),s2=S.sheets[ow],v=ok(s2.a[k],s2.v[k]),tp=isHost&&!G.scored;return h("td",{class:(v?"gv":"gx")+(tp?" tap":""),onclick:tp?()=>send({t:"tog",ow,k}):null},s2.a[k]||"–")})));
-    });
-    root.append(h("div",{class:"card tw wide"},h("b",{},"Gesamtübersicht"),T));
-    if(G.scored)root.append(h("div",{class:"card"},h("b",{},(G.winners||[]).length?"Gewonnen: "+G.winners.map(nm).join(", "):"Diese Runde hat niemand gewonnen."),isHost?h("button",{onclick:()=>send({t:"start"})},"Neue Runde"):h("p",{class:"mut"},"Warte auf die Spielleitung für die nächste Runde.")));
-    else if(isHost&&!departed.length)root.append(h("button",{onclick:()=>send({t:"score"})},"Punkte vergeben"));
+    const vw=Math.max(0,Math.min(G.prompts.length-1,G.view||0)),pr=G.prompts[vw];
+    root.append(h("div",{class:"card"},h("div",{class:"mut"},`Auswertung · Begriff ${vw+1} von ${G.prompts.length}`),
+      h("div",{class:"prompt"},h("span",{class:"big"},pr.l),h("h2",{class:"cat"},pr.c)),
+      isHost&&!G.scored&&h("p",{class:"mut"},"Wähle eine Antwort, um ihre Gültigkeit zu ändern. Es zählt der Zettel, den man am Ende in der Hand hat."),
+      o.map((u,i)=>h("div",{},h("div",{class:"review-heading"},h("span",{},nm(u)),countView(G,S.sheets[heldOf(G,i)])),ratingView(G,vw,i,"single",send))),
+      isHost?h("div",{class:"btns"},h("button",{id:"review-back",class:"s",onclick:()=>send({t:"view",k:vw-1})},"◀ Zurück"),
+        h("button",{id:"review-next",class:"s",onclick:()=>send({t:"view",k:vw+1})},"Weiter ▶")):h("p",{class:"mut"},"Die Spielleitung blättert weiter.")));
+    if(G.scored)root.append(winnersView(G,celebrate,send));
+    else if(isHost&&!departed.length)root.append(h("button",{id:"score-round",onclick:()=>send({t:"score"})},"Punkte vergeben"));
+    const columns=h("thead",{},h("tr",{},h("th",{class:"t",scope:"col"},"Begriff"),
+      o.map((u,i)=>h("th",{scope:"col"},nm(u),h("br"),countView(G,S.sheets[heldOf(G,i)])))));
+    const rows=h("tbody",{},G.prompts.map((prompt,k)=>h("tr",{},
+      h("th",{class:"t",scope:"row"},h("span",{class:"lt"},prompt.l)," · ",prompt.c),
+      o.map((_,i)=>h("td",{},ratingView(G,k,i,"table",send))))));
+    root.append(h("section",{class:"card"},h("h2",{id:"overview-heading"},"Gesamtübersicht"),
+      h("div",{class:"tw",id:"overview-scroll",role:"region",ariaLabel:"Gesamtübersicht",tabIndex:0},h("table",{class:"tb"},columns,rows))));
   }
   if(G.scored)root.append(catsView(send,arm,armed));
   return root;

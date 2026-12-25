@@ -32,6 +32,12 @@ Digitale Version des Quizmeister-Kartenspiels.
 
 `node tests/multiplayer.cjs` prüft die Spielregeln mit einem simulierten MQTT-Broker im Speicher.
 
+## Spielansicht und Auswertung
+
+- Die Pfeile folgen der tatsächlichen Reihenfolge der aktiven Personen. Initialen und Namen kennzeichnen die Plätze, der eigene Platz ist hervorgehoben. Direkt am Eingabefeld steht, von wem der Zettel kam und an wen er weitergeht. Der Papierbereich animiert nur bei einem tatsächlichen Zettelwechsel. Die Systemeinstellung für reduzierte Bewegung gilt für Zettelwechsel und Gewinnerdarstellung.
+- Die Fortschrittsleiste zeigt für jede Aufgabe ein Segment. Countdown und Wartestatus werden getrennt von der Eingabe aktualisiert. Der genaue Pausengrund steht im Wartestatus.
+- Die Auswertung nennt gültige, ungültige und unbeantwortete Aufgaben zusätzlich zu den Symbolen. Die Spielleitung kann die Gültigkeit über native Schaltflächen mit Tab und Enter oder Leertaste ändern. Die Gesamtübersicht ist auch auf schmalen Geräten horizontal scrollbar und zeigt pro Zettel die Anzahl gültiger Antworten. Alle Gewinner erscheinen gleichwertig mit ihrer gültigen Gesamtzahl und dem tatsächlich erhaltenen Punkt.
+
 ## Manuelle Prüfung
 
 Verwende eine lokale App-Kopie mit einem isolierten MQTT-Testbroker und zwei getrennten Browserprofilen oder Geräten.
@@ -42,3 +48,6 @@ Verwende eine lokale App-Kopie mit einem isolierten MQTT-Testbroker und zwei get
 4. Ziehe einen Begriff während des Spiels neu. Setze nach der Auswertung die Punkte zurück und spiele im selben Raum weiter. Prüfe, dass die abgeschlossenen Paare ausgeschlossen bleiben und eine verworfene Aufgabe weiterhin zulässig ist.
 5. Kopiere die Einladung und öffne sie auf einem zweiten Gerät. Prüfe den vorausgefüllten Code, die Namenseingabe und auf einem unterstützten Smartphone die Teilen-Funktion.
 6. Vergleiche einen Netzabbruch mit **Raum verlassen**. Prüfe Wartestatus, Pause und Rückkehr. Wiederhole den bewussten Austritt und brich die Runde ohne Punktevergabe ab. Beende danach den Raum, während ein Gast getrennt ist. Bei seiner Wiederverbindung soll die Meldung zum Raumende erscheinen.
+7. Prüfe die Spielansicht zu zweit und mit fünf Personen bei 320, 390 und mindestens 1024 Pixel Breite. Verwende lange Namen und Kategorien. Tippe während des Countdowns, markiere einen Teil des Entwurfs und lasse eine andere Person abgeben. Prüfe anschließend Fokus, Textauswahl und Scrollposition.
+8. Bewerte in einer Zehnerrunde per Tab und Enter oder Leertaste. Scrolle die Gesamtübersicht horizontal und ändere eine Bewertung. Prüfe die feste Begriffsspalte, die unveränderte Scrollposition und die aktualisierten Anzahlen auf beiden Geräten.
+9. Prüfe mit aktivierter und deaktivierter Systemoption für reduzierte Bewegung einen Zettelwechsel, ein Neuziehen und eine Runde mit mehreren Gewinnern. Die Gewinneranimation soll beim Blättern in der Auswertung nicht erneut laufen. Wiederhole die Sichtprüfung mit dunklem Farbschema.
