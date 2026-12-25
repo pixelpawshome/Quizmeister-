@@ -1,7 +1,7 @@
 /* Run with node tests/multiplayer.cjs. All browser and MQTT traffic stays in memory. */
 function runMultiplayerTests(html, report) {
   const script=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
-  const boot=new Function('document','localStorage','matchMedia','mqtt','setTimeout','clearTimeout','crypto','confirm',script+`
+  const boot=new Function('document','localStorage','matchMedia','mqtt','setTimeout','clearTimeout','crypto','confirm','Date',script+`
     return {create,joinRoom,resume,get state(){return S},get code(){return code},
       form(name,room){nameIn=name;codeIn=room},
       action(t,args){return {t,...args,scope:scope(S.game)}},dispatch};`);
@@ -10,12 +10,17 @@ function runMultiplayerTests(html, report) {
     if(!condition)throw new Error(message);
   }
   const json=JSON.stringify;
+  const publicState=({pending,...state})=>json(state);
   function element(tag) {
     return {tag,children:[],append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},focus(){}};
   }
   function button(node,label){
     if(node.tag==='button'&&node.children.includes(label))return node;
     return node.children.filter(child=>typeof child==='object').map(child=>button(child,label)).find(Boolean);
+  }
+  function byId(node,id){
+    if(node.id===id)return node;
+    return node.children.filter(child=>typeof child==='object').map(child=>byId(child,id)).find(Boolean);
   }
   function harness() {
     const clients=[], retained=new Map(), timers=[];
@@ -26,20 +31,20 @@ function runMultiplayerTests(html, report) {
       while(timers.length){
         timers.sort((a,b)=>a.time-b.time);
         if(timers[0].time>end)break;
-        const timer=timers.shift();now=timer.time;if(!timer.cancelled)timer.fn();
+        const timer=timers.shift();now=Math.max(now,timer.time);if(!timer.cancelled)timer.fn();
       }
       now=end;
     }
     function browser(storage=new Map()) {
       const root=element('root');
       let connection;
-      const document={getElementById:key=>key==='app'?root:null,createElement:element};
+      const document={getElementById:key=>key==='app'?root:byId(root,key),createElement:element};
       const localStorage={getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)};
       const mqtt={connect(url){
         assert(url.startsWith('wss://'),'WebSocket endpoint expected');
         const handlers=new Map(),topics=new Set();
         function deliver(topic,payload){queue(()=>{if(connection.online)handlers.get('message')?.(topic,payload)})}
-        connection={online:true,on:(name,fn)=>handlers.set(name,fn),end(){this.online=false},deliver,
+        connection={online:true,get connected(){return this.online},on:(name,fn)=>handlers.set(name,fn),end(){this.online=false;queue(()=>handlers.get('close')())},deliver,
           reconnect(){this.online=true;queue(()=>handlers.get('connect')())},
           subscribe(topic,fn){topics.add(topic);queue(()=>fn?.());if(retained.has(topic))deliver(topic,retained.get(topic))},
           publish(topic,payload,opts){if(opts.retain)retained.set(topic,payload);for(const c of clients)if(c.online&&c.topics.has(topic))c.deliver(topic,payload)},topics};
@@ -47,8 +52,8 @@ function runMultiplayerTests(html, report) {
       }};
       const setTimeout=(fn,delay)=>queue(fn,delay>=1500&&delay<5000?2000:delay);
       const dialog={accept:false,calls:0};
-      const app=boot(document,localStorage,()=>({matches:false}),mqtt,setTimeout,t=>{t.cancelled=true},
-        {getRandomValues(values){values.fill(++id);return values}},()=>{dialog.calls++;return dialog.accept});
+      const app=boot(document,localStorage,()=>({matches:false}),mqtt,setTimeout,t=>{if(t)t.cancelled=true},
+        {getRandomValues(values){values.fill(++id);return values}},()=>{dialog.calls++;return dialog.accept},{now:()=>now});
       return {app,root,storage,dialog,disconnect:()=>connection.end(),reconnect:()=>connection.reconnect()};
     }
     function room(categories,withGuest=true) {
@@ -58,7 +63,7 @@ function runMultiplayerTests(html, report) {
       if(guest){guest.app.form('Gast',host.app.code);guest.app.joinRoom();tick(300)}
       return {host,guest};
     }
-    return {browser,room,tick};
+    return {browser,room,tick,suspend(ms){now+=ms;tick()}};
   }
   function send(browser,t,args){browser.app.dispatch(browser.app.action(t,args))}
   function submit(browser,text){send(browser,'submit',{text})}
@@ -77,7 +82,7 @@ function runMultiplayerTests(html, report) {
     host.app.dispatch(toggle);host.app.dispatch(toggle);host.app.dispatch(score);
     assert(state.sheets[first].v[0]===false&&!g.scored,'Doppeltes Markieren und veraltete Auswertung verworfen');
     const valid=host.app.action('score');host.app.dispatch(valid);host.app.dispatch(valid);h.tick();
-    assert(g.winners.length===1&&Object.values(g.scores)[0]===1&&json(state)===json(guest.app.state),'Punkt nur einmal, beide Ansichten gleich');
+    assert(g.winners.length===1&&Object.values(g.scores)[0]===1&&publicState(state)===json(guest.app.state),'Punkt nur einmal, beide Ansichten gleich');
     const next=host.app.action('start');host.app.dispatch(next);h.tick();
     finish(h,host,guest);host.app.dispatch(valid);host.app.dispatch(next);
     assert(host.app.state.game.round===2&&!host.app.state.game.scored,'Alte Nachrichten bleiben in der nächsten Runde wirkungslos');
@@ -150,9 +155,9 @@ function runMultiplayerTests(html, report) {
     guest.disconnect();submit(host,'Vor Wiederverbindung');h.tick(60000);
     assert(host.app.state.game.step===0&&host.app.state.players.length===2&&Object.keys(host.app.state.done).length===1,'Runde wartet ohne automatische Abgabe oder Entfernung');
     guest.reconnect();h.tick();
-    assert(json(host.app.state)===json(guest.app.state),'Gast sieht den aktuellen Stand');
+    assert(publicState(host.app.state)===json(guest.app.state),'Gast sieht den aktuellen Stand');
     host.disconnect();host.reconnect();h.tick();
-    assert(json(host.app.state)===json(guest.app.state),'Spielleitung sendet ihren Stand erneut');
+    assert(publicState(host.app.state)===json(guest.app.state),'Spielleitung sendet ihren Stand erneut');
     const old=JSON.parse(host.storage.get('qm-host-S'));
     delete old.game.id;for(const p of old.game.prompts){delete p.id;delete p.revision}
     old.done={host:{r:1,s:0}};host.storage.set('qm-host-S',json(old));
@@ -160,6 +165,139 @@ function runMultiplayerTests(html, report) {
     assert(resumed.app.state.game.id&&Object.keys(resumed.app.state.done).length===1,'Alte lokale Abgabe migriert');
     submit(guest,'Danach');h.tick();
     assert(resumed.app.state.game.step===1,'Fortgesetzte Runde schreitet voran');
+  });
+
+  test('Alle Rundenlängen, Zettelrotation und mehrere Gewinner',()=>{
+    for(const length of [3,5,7,10]){
+      const h=harness(),{host,guest}=h.room();
+      send(guest,'settings',{length:10,seconds:30});h.tick();
+      assert(host.app.state.settings.length===5&&host.app.state.settings.seconds===0,'Nur die Spielleitung ändert die Einstellungen');
+      send(host,'settings',{length,seconds:0});h.tick();
+      assert(guest.app.state.settings.length===length,'Rundenlänge synchronisiert');
+      send(host,'start');h.tick();
+      for(let step=0;step<length;step++){submit(host,`Host ${step}`);submit(guest,`Gast ${step}`);h.tick()}
+      const state=host.app.state,g=state.game;
+      assert(g.phase==='check'&&g.prompts.length===length&&Object.keys(state.history).length===length,'Ein Abschluss pro Begriff');
+      for(const id of g.order){
+        const index=g.order.indexOf(id);
+        assert(state.sheets[id].a.every((answer,step)=>answer===`${state.players.find(p=>p.id===g.order[(index+step)%2]).name} ${step}`),'Zettelrotation stimmt bei jedem Schritt');
+      }
+      send(host,'score');h.tick();
+      assert(g.winners.length===2&&Object.values(g.scores).every(points=>points===1),'Beide gültigen Zettel erhalten je einen Punkt');
+    }
+  });
+
+  test('Gemeinsamer Countdown, Entwürfe, leere Eingabe und parallele Abgaben',()=>{
+    const h=harness(),{host,guest}=h.room();
+    send(host,'settings',{length:3,seconds:15});send(host,'start');h.tick();
+    const state=host.app.state,g=state.game;
+    byId(guest.root,'ans').oninput({target:{value:'Gastentwurf'}});h.tick();
+    assert(!('pending' in guest.app.state)&&state.pending[guest.app.state.players.find(p=>p.name==='Gast').id]==='Gastentwurf','Entwurf bleibt bei Spielleitung');
+    h.tick(6000);
+    assert(byId(host.root,'clock').className.includes('urgent')&&byId(guest.root,'clock').textContent===byId(host.root,'clock').textContent,'Verbundenen Browsern wird die gleiche Restzeit angezeigt');
+    h.tick(9000);
+    assert(g.step===1&&Object.values(state.sheets).some(s=>s.a[0]==='Gastentwurf')&&Object.values(state.sheets).some(s=>s.a[0]===''),'Entwurf automatisch abgegeben, leeres Feld bleibt leer');
+    send(guest,'draft',{text:'Veralteter Entwurf'});h.tick();
+    const delayed=guest.app.action('submit',{text:'Verspätet'});
+    submit(host,'Host manuell');submit(guest,'Gast manuell');h.tick();
+    guest.app.dispatch(delayed);h.tick();
+    assert(g.step===2&&Object.values(state.sheets).filter(s=>s.a[1].endsWith('manuell')).length===2&&Object.keys(state.done).length===0,'Frühe und verspätete Abgaben verändern nur den zulässigen Schritt');
+    send(guest,'draft',{text:'Am Ablauf'});h.tick(15000);submit(host,'Danach');h.tick();
+    assert(g.phase==='check'&&Object.values(state.sheets).some(s=>s.a[2]==='Am Ablauf'),'Zeitablauf schließt die Runde einmal ab');
+  });
+
+  test('Countdown pausiert bei Gast- und Host-Ausfall und bleibt nach Standby erhalten',()=>{
+    const h=harness(),{host,guest}=h.room();
+    send(host,'settings',{length:3,seconds:30});send(host,'start');h.tick(4000);
+    byId(guest.root,'ans').oninput({target:{value:'Vor Abbruch'}});h.tick();
+    guest.disconnect();h.tick(8500);
+    const g=host.app.state.game,left=g.remainingMs;
+    assert(g.deadlineAt===null&&left>0&&left<30000,'Countdown wartet nach abgelaufener Präsenzfrist');
+    h.tick(35000);
+    assert(g.step===0&&g.remainingMs===left&&!Object.keys(host.app.state.done).length,'Keine erzwungene Abgabe während der Pause');
+    guest.reconnect();h.tick();
+    assert(g.deadlineAt!==null&&guest.app.state.game.remainingMs===left,'Wiederverbindung setzt dieselbe Restzeit fort');
+    host.disconnect();h.tick();
+    const hostLeft=g.remainingMs;h.tick(16000);
+    assert(g.deadlineAt===null&&g.remainingMs===hostLeft,'Unterbrechung der Spielleitung pausiert ebenfalls');
+    assert(byId(guest.root,'clock').textContent.includes('Warte auf Spielleitung'),'Gast extrapoliert ohne Spielleitung nicht dauerhaft weiter');
+    host.reconnect();h.tick(2500);
+    assert(g.deadlineAt!==null,'Countdown läuft wieder nach frischem Lebenszeichen');
+    h.suspend(60000);
+    assert(g.step===0&&g.deadlineAt!==null&&g.remainingMs>0,'Standby lässt die Aufgabe nicht unbeabsichtigt ablaufen');
+    h.tick(g.remainingMs);
+    assert(g.step===1&&Object.values(host.app.state.sheets).some(s=>s.a[0]==='Vor Abbruch'),'Empfangener Entwurf überlebt die Unterbrechung');
+  });
+
+  test('Lokales Fortsetzen erhält Restzeit und bereits empfangenen Entwurf',()=>{
+    const h=harness(),{host,guest}=h.room();
+    send(host,'settings',{length:3,seconds:30});send(host,'start');h.tick(4000);
+    byId(guest.root,'ans').oninput({target:{value:'Vor Neuladen'}});h.tick();
+    host.disconnect();h.tick(35000);
+    const left=JSON.parse(host.storage.get('qm-host-S')).game.remainingMs;
+    const resumed=h.browser(host.storage);resumed.app.resume();h.tick();
+    assert(resumed.app.state.game.deadlineAt===null&&resumed.app.state.game.remainingMs===left,'Raum startet mit pausierter gespeicherter Restzeit');
+    h.tick(2000);
+    assert(resumed.app.state.game.deadlineAt!==null,'Ein frisches Lebenszeichen startet den gespeicherten Countdown');
+    h.tick(left);
+    assert(resumed.app.state.game.step===1&&Object.values(resumed.app.state.sheets).some(s=>s.a[0]==='Vor Neuladen'),'Fortgesetzte Spielleitung übernimmt den gespeicherten Entwurf');
+  });
+
+  test('Countdown wartet auf alle getrennten Gäste, aber nicht auf Lebenszeichen des Testroboters',()=>{
+    const h=harness(),{host,guest}=h.room();
+    const second=h.browser();second.app.form('Zweiter Gast',host.app.code);second.app.joinRoom();h.tick(300);
+    send(host,'botadd');send(host,'settings',{length:7,seconds:30});send(host,'start');h.tick(3000);
+    const s=host.app.state,g=s.game;
+    assert(g.deadlineAt!==null&&s.done.bot1,'Testroboter gibt im laufenden Countdown ab');
+    guest.disconnect();second.disconnect();h.tick(10000);
+    const left=g.remainingMs;
+    assert(g.deadlineAt===null,'Zwei getrennte Gäste pausieren den Countdown');
+    guest.reconnect();h.tick();
+    assert(g.deadlineAt===null&&g.remainingMs===left,'Eine von zwei Wiederverbindungen genügt nicht');
+    second.reconnect();h.tick();
+    const answers=['Hostwort','Gastwort','Zweites Wort'];
+    for(let i=0;i<7;i++){
+      [host,guest,second].forEach((browser,index)=>submit(browser,answers[index]));
+      h.tick(2100);
+      assert(g.step===Math.min(i+1,6),'Testroboter lässt jede Aufgabe der längeren Runde abschließen');
+    }
+    assert(g.phase==='check'&&g.remainingMs===null,'Längere Runde endet regulär');
+  });
+
+  test('Neuziehen startet die Zeit neu und speichert nur abgeschlossene Kombinationen',()=>{
+    const h=harness(),{host,guest}=h.room(['A','B','C','D','E','F']);
+    send(host,'settings',{length:3,seconds:15});send(host,'start');h.tick(5000);
+    const state=host.app.state,g=state.game,p=g.prompts[0],old=json([p.l,p.c]),oldDeadline=g.deadlineAt;
+    const late=guest.app.action('draft',{text:'Gehört zum alten Begriff'});
+    send(guest,'redrawcat');h.tick();
+    assert(g.deadlineAt===oldDeadline+5000&&json([p.l,p.c])!==old&&!state.history[old],'Neue Kategorie erhält volle Zeit, alte Kombination bleibt verfügbar');
+    const discarded=json([p.l,p.c]);
+    send(host,'redraw');guest.app.dispatch(late);h.tick();
+    const completed=json([p.l,p.c]);h.tick(15000);
+    assert(g.step===1&&state.history[completed]&&!state.history[discarded]&&!Object.values(state.sheets).some(s=>s.a[0]),'Nur die abgeschlossene Aufgabe wird gespeichert, alter Entwurf ignoriert');
+    send(host,'reset');h.tick();
+    assert(state.history[completed]&&g.prompts.slice(1).every(x=>!state.history[json([x.l,x.c])]),'Punkte-Reset erhält allein die abgeschlossene Historie');
+    const storage=host.storage;host.disconnect();const resumed=h.browser(storage);resumed.app.resume();h.tick();
+    assert(resumed.app.state.history[completed],'Fortsetzen stellt die Historie wieder her');
+    const created=h.browser(storage);created.app.form('Neuer Raum','');created.app.create();h.tick();
+    assert(!Object.keys(created.app.state.history).length,'Neuer Raum erhält leere Historie');
+  });
+
+  test('Kombinationen bleiben rundenübergreifend eindeutig und Erschöpfung wird angezeigt',()=>{
+    const h=harness(),{host,guest}=h.room(['A','B','C']);
+    send(host,'settings',{length:7,seconds:0});send(host,'start');h.tick();
+    assert(host.app.state.game.phase==='lobby'&&host.app.state.game.notice.includes('fehlen'),'Zu kurzer Kategorienpool lässt keine Teilrunde entstehen');
+    send(host,'settings',{length:3,seconds:0});
+    let rounds=0;
+    while(rounds<30){
+      send(host,'start');h.tick();
+      const {game,history}=host.app.state;
+      if(game.phase!=='play')break;
+      assert(game.prompts.every(p=>!history[json([p.l,p.c])]),'Keine bereits abgeschlossene Kombination gezogen');
+      for(let step=0;step<3;step++){submit(host,'Host');submit(guest,'Gast');h.tick()}
+      send(host,'score');h.tick();rounds++;
+    }
+    assert(rounds>1&&rounds<30&&Object.keys(host.app.state.history).length===rounds*3&&host.app.state.game.notice.includes('ungespielten'),'Erschöpfte Kombinationen ergeben einen Hinweis und keinen neuen Schritt');
   });
 }
 
