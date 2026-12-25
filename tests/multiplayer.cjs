@@ -1,7 +1,7 @@
 /* Run with node tests/multiplayer.cjs. All browser and MQTT traffic stays in memory. */
 function runMultiplayerTests(html, report) {
   const script=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
-  const boot=new Function('document','localStorage','matchMedia','mqtt','setTimeout','clearTimeout','crypto','confirm','Date',script+`
+  const boot=new Function('document','localStorage','matchMedia','mqtt','setTimeout','clearTimeout','crypto','confirm','Date','location','navigator',script+`
     return {create,joinRoom,resume,get state(){return S},get code(){return code},
       form(name,room){nameIn=name;codeIn=room},
       action(t,args){return {t,...args,scope:scope(S.game)}},dispatch};`);
@@ -10,7 +10,14 @@ function runMultiplayerTests(html, report) {
     if(!condition)throw new Error(message);
   }
   const json=JSON.stringify;
-  const publicState=({pending,...state})=>json(state);
+  function publicState({pending,memberships,retired,...state}){
+    if(state.game.phase==='play'){
+      const step=state.game.step;
+      state.currentAnswers=Object.values(state.sheets).some(s=>s.a[step]?.trim());
+      state.sheets=Object.fromEntries(Object.entries(state.sheets).map(([id,sheet])=>[id,{...sheet,a:sheet.a.map((text,k)=>k===step?'':text)}]));
+    }
+    return json(state);
+  }
   function element(tag) {
     return {tag,children:[],append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v},focus(){}};
   }
@@ -35,26 +42,29 @@ function runMultiplayerTests(html, report) {
       }
       now=end;
     }
-    function browser(storage=new Map()) {
+    function browser(storage=new Map(),options={}) {
       const root=element('root');
       let connection;
       const document={getElementById:key=>key==='app'?root:byId(root,key),createElement:element};
       const localStorage={getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)};
-      const mqtt={connect(url){
+      const mqtt=options.missingMqtt?undefined:{connect(url){
         assert(url.startsWith('wss://'),'WebSocket endpoint expected');
         const handlers=new Map(),topics=new Set();
         function deliver(topic,payload){queue(()=>{if(connection.online)handlers.get('message')?.(topic,payload)})}
         connection={online:true,get connected(){return this.online},on:(name,fn)=>handlers.set(name,fn),end(){this.online=false;queue(()=>handlers.get('close')())},deliver,
           reconnect(){this.online=true;queue(()=>handlers.get('connect')())},
           subscribe(topic,fn){topics.add(topic);queue(()=>fn?.());if(retained.has(topic))deliver(topic,retained.get(topic))},
-          publish(topic,payload,opts){if(opts.retain)retained.set(topic,payload);for(const c of clients)if(c.online&&c.topics.has(topic))c.deliver(topic,payload)},topics};
-        clients.push(connection);connection.reconnect();return connection;
+          publish(topic,payload,opts,fn){if(opts.retain)retained.set(topic,payload);for(const c of clients)if(c.online&&c.topics.has(topic))c.deliver(topic,payload);if(fn)queue(()=>fn())},topics};
+        clients.push(connection);if(!options.noConnect)connection.reconnect();return connection;
       }};
       const setTimeout=(fn,delay)=>queue(fn,delay>=1500&&delay<5000?2000:delay);
       const dialog={accept:false,calls:0};
+      const device={copied:'',shared:'',reloads:0};
+      const location={protocol:'https:',origin:'https://example.test',pathname:'/quiz/index.html',search:options.search||'',reload(){device.reloads++}};
+      const navigator={clipboard:{async writeText(value){device.copied=value}},async share({url}){device.shared=url}};
       const app=boot(document,localStorage,()=>({matches:false}),mqtt,setTimeout,t=>{if(t)t.cancelled=true},
-        {getRandomValues(values){values.fill(++id);return values}},()=>{dialog.calls++;return dialog.accept},{now:()=>now});
-      return {app,root,storage,dialog,disconnect:()=>connection.end(),reconnect:()=>connection.reconnect()};
+        {getRandomValues(values){values.fill(++id);return values}},()=>{dialog.calls++;return dialog.accept},{now:()=>now},location,navigator);
+      return {app,root,storage,dialog,device,disconnect:()=>connection.end(),reconnect:()=>connection.reconnect()};
     }
     function room(categories,withGuest=true) {
       const host=browser(new Map(categories?[['qm-cats2',json(categories)]]:[]));
@@ -298,6 +308,84 @@ function runMultiplayerTests(html, report) {
       send(host,'score');h.tick();rounds++;
     }
     assert(rounds>1&&rounds<30&&Object.keys(host.app.state.history).length===rounds*3&&host.app.state.game.notice.includes('ungespielten'),'Erschöpfte Kombinationen ergeben einen Hinweis und keinen neuen Schritt');
+  });
+
+  test('Einladungslink kopieren, teilen und mit bestätigtem Namen öffnen',()=>{
+    const h=harness(),{host}=h.room(undefined,false);
+    const url=`https://example.test/quiz/index.html?raum=${host.app.code}`;
+    button(host.root,'Einladungslink kopieren').onclick();button(host.root,'Link teilen').onclick();
+    assert(host.device.copied===url&&host.device.shared===url,'Kopieren und Teilen verwenden ausschließlich den Raumcode');
+    const guest=h.browser(new Map(),{search:`?raum=${host.app.code.toLowerCase()}&name=Fremd`});
+    assert(byId(guest.root,'cd').value===host.app.code&&!byId(guest.root,'nm').value&&!guest.app.state,'Nur Raumcode vorgeschlagen, kein automatischer Beitritt');
+    byId(guest.root,'nm').oninput({target:{value:'Gast per Link'}});
+    button(guest.root,'Beitreten').onclick();h.tick();
+    assert(guest.app.state?.players.some(p=>p.name==='Gast per Link'),'Beitritt mit selbst eingegebenem Namen');
+    assert(!byId(h.browser(new Map(),{search:'?raum=ABC%2F'}).root,'cd').value,'Ungültiger Einladungsparameter wird ignoriert');
+  });
+
+  test('Wartestatus zeigt empfangene Abgaben und Verbindungsabbrüche ohne aktuelle Antworten',()=>{
+    const h=harness(),{host,guest}=h.room();send(host,'settings',{length:3,seconds:30});send(host,'start');h.tick();
+    submit(host,'GEHEIME ANTWORT');h.tick();
+    assert(json(guest.root).includes('1 von 2 haben abgegeben')&&json(guest.root).includes('Antwort ausstehend'),'Status der Mitspielenden sichtbar');
+    assert(!json(guest.root).includes('GEHEIME ANTWORT')&&!json(guest.app.state).includes('GEHEIME ANTWORT'),'Aktuelle Antwort fehlt auch im Gast-Snapshot');
+    guest.disconnect();h.tick(8500);
+    assert(json(host.root).includes('Verbindung unterbrochen: Gast')&&!button(host.root,'Runde ohne Punkte abbrechen'),'Netzabbruch pausiert mit Grund, ohne Austrittsoption');
+    guest.reconnect();h.tick();
+    assert(json(guest.root).includes('Verbindung wiederhergestellt.')&&host.app.state.game.deadlineAt!==null,'Wiederverbindung wird angezeigt und setzt die Zeit fort');
+    submit(guest,'Danach');h.tick();
+    assert(json(guest.app.state).includes('GEHEIME ANTWORT'),'Abgeschlossener Spielschritt darf auf dem weitergereichten Zettel erscheinen');
+  });
+
+  test('Bewusstes Verlassen im Warteraum und Rückkehr in eine laufende Runde',()=>{
+    const h=harness(),{host,guest}=h.room();
+    guest.dialog.accept=true;button(guest.root,'Raum verlassen').onclick();h.tick();
+    assert(!guest.app.state&&host.app.state.players.length===1&&json(guest.root).includes('Du hast den Raum verlassen.'),'Warteraum wird nach bestätigtem Austritt aktualisiert');
+    button(guest.root,'Beitreten').onclick();h.tick();send(host,'settings',{length:3,seconds:15});send(host,'start');h.tick();
+    button(guest.root,'Raum verlassen').onclick();h.tick(25000);
+    assert(host.app.state.game.step===0&&host.app.state.game.deadlineAt===null&&button(host.root,'Runde ohne Punkte abbrechen'),'Bewusster Austritt pausiert die Runde bis zur Entscheidung');
+    button(guest.root,'Beitreten').onclick();h.tick();
+    assert(guest.app.state.game.step===0&&host.app.state.game.deadlineAt!==null&&!button(host.root,'Runde ohne Punkte abbrechen'),'Dieselbe Person setzt die aktuelle Runde fort');
+  });
+
+  test('Rundenabbruch und Punkte-Reset erhalten abgeschlossene Kombinationen',()=>{
+    const h=harness(),{host,guest}=h.room();send(host,'start');h.tick();finish(h,host,guest);send(host,'score');h.tick();
+    const scores=json(host.app.state.game.scores);
+    send(host,'start');h.tick();submit(host,'Eins');submit(guest,'Zwei');h.tick();
+    const history=json(host.app.state.history);
+    assert(!button(host.root,'Punkte zurücksetzen'),'Reset liegt im Einstellungsmenü');
+    guest.dialog.accept=true;button(guest.root,'Raum verlassen').onclick();h.tick();
+    button(host.root,'Runde ohne Punkte abbrechen').onclick();h.tick();
+    assert(host.app.state.game.phase==='play','Abbruch braucht Bestätigung');
+    host.dialog.accept=true;button(host.root,'Runde ohne Punkte abbrechen').onclick();h.tick();
+    assert(host.app.state.game.phase==='lobby'&&json(host.app.state.game.scores)===scores&&json(host.app.state.history)===history,'Nur die laufende Runde wird abgebrochen');
+    button(host.root,'Einstellungen').onclick();button(host.root,'Punkte zurücksetzen').onclick();h.tick();
+    assert(!host.app.state.game.scores&&json(host.app.state.history)===history,'Reset löscht Punkte und erhält Historie');
+  });
+
+  test('Raumende erreicht verbundene und zurückkehrende Gäste',()=>{
+    const h=harness(),{host,guest}=h.room();const room=host.app.code;
+    const second=h.browser();second.app.form('Zweiter Gast',room);second.app.joinRoom();h.tick();second.disconnect();h.tick();
+    button(host.root,'Raum beenden').onclick();h.tick();assert(host.app.state&&guest.app.state,'Raumende braucht eine Bestätigung');
+    host.dialog.accept=true;button(host.root,'Raum beenden').onclick();h.tick();
+    assert(!host.app.state&&!guest.app.state&&!host.storage.get('qm-host-S'),'Beenden benachrichtigt Gäste und entfernt lokale Fortsetzung');
+    assert(json(guest.root).includes('Die Spielleitung hat den Raum beendet.'),'Verbundener Gast erhält eine Meldung');
+    second.reconnect();h.tick();
+    assert(!second.app.state&&json(second.root).includes('Die Spielleitung hat den Raum beendet.'),'Unterbrochener Gast erhält beim Wiederverbinden die gespeicherte Raummeldung');
+  });
+
+  test('Ladeindikator und Wiederholversuch bei fehlendem MQTT, Timeout und unbekanntem Raum',()=>{
+    const h=harness(),missing=h.browser(new Map(),{missingMqtt:true});
+    missing.app.form('Host','');missing.app.create();
+    assert(!json(missing.root).includes('spinner')&&json(missing.root).includes('Verbindungsbibliothek'),'Fehlende CDN-Abhängigkeit beendet die Ladeanzeige');
+    button(missing.root,'Erneut versuchen').onclick();assert(missing.device.reloads===1,'Bibliothek kann durch Neuladen erneut angefordert werden');
+    const slow=h.browser(new Map(),{noConnect:true});slow.app.form('Host','');slow.app.create();
+    assert(json(slow.root).includes('spinner')&&json(slow.root).includes('Raum wird erstellt'),'Ladeindikator beim Erstellen');
+    h.tick(66000);
+    assert(!json(slow.root).includes('spinner')&&button(slow.root,'Erneut versuchen'),'Verbindungsversuche haben ein Ende');
+    const guest=h.browser();guest.app.form('Gast','ABCD');guest.app.joinRoom();h.tick();
+    assert(json(guest.root).includes('Warte auf Antwort der Spielleitung'),'Beitritt zeigt den aktuellen Verbindungsschritt');
+    h.tick(30000);
+    assert(!guest.app.state&&button(guest.root,'Erneut versuchen')&&!json(guest.root).includes('spinner'),'Ein ausbleibender Raum kann erneut versucht werden');
   });
 }
 

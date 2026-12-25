@@ -21,6 +21,10 @@ input:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 4px rgba(124,92
 select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:4px;max-width:100%}
 .clock{font-weight:800;font-variant-numeric:tabular-nums;margin:8px 0}
 .clock.urgent{color:var(--no)}
+.loading{display:flex;align-items:center;gap:12px}
+.spinner{display:inline-block;width:20px;height:20px;flex:none;border:3px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
 button{font:inherit;font-weight:700;padding:16px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:var(--on);width:100%;margin:8px 0;box-shadow:0 6px 16px rgba(108,61,240,.28);transition:transform .08s}
 button:active{transform:scale(.98)}
 button.s{background:transparent;color:var(--fg);border:1.5px solid var(--bd);box-shadow:none;width:auto;padding:8px 18px;margin:0;border-radius:99px}
@@ -41,7 +45,7 @@ button.s{background:transparent;color:var(--fg);border:1.5px solid var(--bd);box
 .wide{display:none}
 @media(min-width:900px){#app{max-width:980px;padding:28px 24px 60px}.duo{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.wide{display:block}.big{font-size:9rem}.cat{font-size:3rem}h1{font-size:2.4rem}button:hover{filter:brightness(1.07)}button.s:hover{border-color:var(--ac)}.tap:hover{filter:brightness(.93)}}
 </style></head><body><div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script id="mqtt-lib" async src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" onerror="this.dataset.failed='true'"></script>
 <script>
 const CATS=["Mädchenname", "Jungenname", "Farbe", "zusammengesetztes Substantiv", "Verb", "Adjektiv", "Wort mit der Endung \"-keit\"", "Wort mit der Endung \"-heit\"", "Wort mit der Endung \"-schaft\"", "Obst", "Getränk", "Nahrungsmittel", "Vogel", "Blume", "Wassertier", "Gemüseart", "Säugetier", "Pilz", "Baum", "Gewürz/Küchenkraut/Heilpflanze", "Pflanze", "Körperteil/Organ", "Haushaltsgegenstand", "Sportgerät", "Kleidungsstück", "Bauwerk", "Fahrzeug", "Beruf", "Freizeitbeschäftigung", "Musikinstrument", "Sportart", "Werkzeug", "Möbelstück", "Spielzeug", "Begriff aus der Mathematik", "Himmelskörper/Sternbild", "Land", "Stadt", "Hauptstadt", "Berg/Gebirge", "Fluss/See", "Dichter/Schriftsteller", "Forscher/Entdecker/Erfinder", "Begriff aus der Geschichte", "Berühmte Persönlichkeit", "Sportler/Sportlerin", "Komponist", "Märchenfigur"];
 const LW={"A": 3, "B": 3, "D": 2, "E": 4, "F": 2, "G": 3, "H": 3, "I": 1, "J": 1, "K": 3, "L": 3, "M": 3, "N": 2, "O": 2, "P": 2, "R": 3, "S": 3, "T": 2, "U": 1, "V": 1, "W": 3, "Z": 1};
@@ -52,11 +56,16 @@ const ok=(a,v)=>!!(a&&a.trim())&&v!==false;
 const rid=()=>"p"+Math.random().toString(36).slice(2,10);
 const gameId=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,"0")).join("");
 const h=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a==="class")e.className=p[a];else if(a==="onclick")e.onclick=p[a];else if(a==="oninput")e.oninput=p[a];else if(a==="onkeydown")e.onkeydown=p[a];else e[a]=p[a]}k.flat().forEach(c=>{if(c!==null&&c!==false&&c!==undefined)e.append(c)});return e};
-let S=null,isHost=false,me="",peer=null,conn=null,conns={},code="",err="",status="";
-let draft="",draftScope=null,nameIn=ls("qm-name"),codeIn=ls("qm-code"),newCat="",showCats=false;
+const validCode=value=>/^[A-Z]{4}$/.test(value);
+function invitedCode(){
+  try{const c=decodeURIComponent(location.search.match(/(?:^|[?&])raum=([^&]*)/)?.[1]||"").trim().toUpperCase();return validCode(c)?c:""}catch(e){return ""}
+}
+const invitation=()=>validCode(code)&&/^https?:$/.test(location.protocol)?`${location.origin}${location.pathname}?raum=${code}`:"";
+let S=null,isHost=false,me="",code="",err="",status="",feedback="",retry=null,showSettings=false,showInvite=false;
+let draft="",draftScope=null,nameIn=ls("qm-name"),codeIn=invitedCode()||ls("qm-code"),newCat="",showCats=false;
 let myPid=ls("qm-pid")||rid();st("qm-pid",myPid);
 const loadCats=()=>{try{const c=JSON.parse(ls("qm-cats2"));if(Array.isArray(c)&&c.length)return c}catch(e){}return [...CATS]};
-const nm=id=>(S.players.find(p=>p.id===id)||{}).name||"?";
+const nm=id=>S.players.find(p=>p.id===id)?.name||S.game.names?.[id]||"?";
 const ROUND_LENGTHS=[3,5,7,10],TIME_LIMITS=[0,15,30,45,60,90,120],MAX_PLAYERS=5;
 const defaultSettings=()=>({length:5,seconds:0});
 const sheetAt=(o,i,step)=>o[((i-step)%o.length+o.length)%o.length];
@@ -69,6 +78,7 @@ const hasAnswers=G=>G.order.some(id=>S.sheets[id].a[G.step]?.trim());
 
 function restoreGame(){
   const G=S.game;
+  S.roomId??=gameId();S.departed??=[];S.memberships??={};S.retired??={};S.disconnected=[];
   S.settings??=defaultSettings();S.pending??={};
   if(!S.history){
     S.history={};
@@ -120,8 +130,23 @@ function completeStep(G){
 }
 function act(f,m){
   const G=S.game,P=S.players,o=G.order||[],H=f==="host",pl=P.find(p=>p.id===f);
-  if(m.t==="join"){if(pl)pl.name=m.name;else P.push({id:f,name:m.name});return}
-  if(!pl||m.scope!==scope(G))return;
+  if(m.t==="join"){
+    if(!H){
+      if(!m.session||S.retired[m.session]||m.room&&m.room!==S.roomId||m.reconnect&&S.memberships[f]!==m.session)return false;
+      const previous=S.memberships[f];
+      if(previous&&previous!==m.session)S.retired[previous]=true;
+      S.memberships[f]=m.session;
+    }
+    S.departed=S.departed.filter(id=>id!==f);
+    if(pl)pl.name=m.name;else P.push({id:f,name:m.name});return true;
+  }
+  if(m.t==="leave"&&!H&&m.room===S.roomId&&S.memberships[f]===m.session){
+    if(!pl||S.departed.includes(f))return;
+    S.departed.push(f);S.retired[m.session]=true;seen.delete(f);
+    if(!o.includes(f)||G.phase==="lobby"||G.scored)S.players=P.filter(p=>p.id!==f);
+    return;
+  }
+  if(!pl||S.departed.includes(f)||m.scope!==scope(G))return;
   if(G.phase==="lobby"||G.scored){
     if(H&&m.t==="settings"&&ROUND_LENGTHS.includes(m.length)&&TIME_LIMITS.includes(m.seconds)){
       S.settings={length:m.length,seconds:m.seconds};delete G.notice;return;
@@ -162,13 +187,14 @@ function act(f,m){
   if(m.t==="view"&&G.phase==="check"){G.view=Math.max(0,Math.min(G.prompts.length-1,m.k|0));return}
   if(m.t==="botadd"&&!P.some(p=>p.id==="bot1")){P.push({id:"bot1",name:"🤖 Robo"});return}
   if(m.t==="botdel"&&G.phase==="lobby"){S.players=P.filter(p=>p.id!=="bot1");return}
-  if(m.t==="start"&&P.length>=2&&(G.phase==="lobby"||G.scored)){
+  if(m.t==="start"&&P.filter(p=>!S.departed.includes(p.id)).length>=2&&(G.phase==="lobby"||G.scored)){
     const plan=planRound(S.settings.length);
     if(!plan){G.notice="Für die gewählte Rundenlänge fehlen unterschiedliche Begriffe mit ungespielten Kombinationen. Wähle eine kürzere Runde oder ergänze die Begriffsliste.";return}
-    const oo=sh(P.map(p=>p.id)).slice(0,MAX_PLAYERS),id=gameId();
+    S.players=P.filter(p=>!S.departed.includes(p.id));
+    const oo=sh(S.players.map(p=>p.id)).slice(0,MAX_PLAYERS),id=gameId();
     const prompts=plan.prompts.map((p,i)=>({...p,id:`${id}:${i}`,revision:0}));
     S.sheets={};oo.forEach(u=>S.sheets[u]={a:prompts.map(()=>""),v:prompts.map(()=>null)});S.done={};S.pending={};
-    S.game={id,phase:"play",round:(G.round||0)+1,step:0,order:oo,prompts,categoryPool:plan.pool,seconds:S.settings.seconds,reviewRevision:0,scores:G.scores||{},scored:false,winners:[]};
+    S.game={id,phase:"play",round:(G.round||0)+1,step:0,order:oo,names:Object.fromEntries(S.players.map(p=>[p.id,p.name])),prompts,categoryPool:plan.pool,seconds:S.settings.seconds,reviewRevision:0,scores:G.scores||{},scored:false,winners:[]};
     if(plan.fallback)S.game.notice="Zu wenige eigene Begriffe. Diese Runde verwendet die Standardliste.";
     startClock(S.game);
     return;
@@ -176,26 +202,34 @@ function act(f,m){
   if(m.t==="tog"&&G.phase==="check"&&!G.scored&&o.includes(m.ow)&&G.prompts[m.k]){
     const s=S.sheets[m.ow];s.v[m.k]=!ok(s.a[m.k],s.v[m.k]);G.reviewRevision++;return;
   }
-  if(m.t==="score"&&G.phase==="check"&&!G.scored){
+  if(m.t==="score"&&G.phase==="check"&&!G.scored&&!o.some(id=>S.departed.includes(id))){
     const win=[];
     o.forEach((u,i)=>{const s=S.sheets[heldOf(G,i)];if(G.prompts.every((_,k)=>ok(s.a[k],s.v[k]))){win.push(u);G.scores[u]=(G.scores[u]||0)+1}});
     G.winners=win;G.scored=true;G.reviewRevision++;return;
   }
-  if(m.t==="reset"){setDeadline(G,null);S.game=lobby();S.sheets={};S.done={};S.pending={}}
+  if(m.t==="abort"&&!G.scored&&o.some(id=>S.departed.includes(id))){
+    toLobby({...lobby(),round:Math.max(0,G.round-1),scores:G.scores,notice:"Die Runde wurde ohne Punktevergabe abgebrochen."});return;
+  }
+  if(m.t==="reset")toLobby(lobby());
 }
-let mq=null,live=false;
+function toLobby(game){
+  setDeadline(S.game,null);S.players=S.players.filter(p=>!S.departed.includes(p.id));
+  S.game=game;S.sheets={};S.done={};S.pending={};
+}
+let mq=null,live=false,attempt=0,joinToken=null,session=null,leaving=false,closing=false,lastHostAt=0;
 const BROKER="wss://broker.emqx.io:8084/mqtt",TRIES=3;
 const PULSE=500,HEARTBEAT=2000,LEASE=8000;
 const seen=new Map();
 let lastClockCheck=0,nextHeartbeat=0,clockSample=null,deadlineTimer=null,pulseTimer=null;
 const base=()=>"quizmeister-qm/"+code;
 const pub=(t,o,opt)=>{if(mq)mq.publish(base()+t,JSON.stringify(o),opt||{})};
-const online=()=>mq?.connected!==false;
-const waiting=(G,now)=>!online()||G.order.some(id=>id!=="host"&&id!=="bot1"&&now-(seen.get(id)??-Infinity)>=LEASE);
+const online=()=>!!mq&&mq.connected!==false;
+const disconnected=(G,now)=>G.order?.filter(id=>id==="host"?!online():id!=="bot1"&&!S.departed.includes(id)&&now-(seen.get(id)??-Infinity)>=LEASE)||[];
+const waiting=(G,now)=>!online()||disconnected(G,now).length>0||G.order.some(id=>S.departed.includes(id));
 const remaining=(G,now)=>G.deadlineAt==null?G.remainingMs:Math.max(0,G.deadlineAt-now);
 function setDeadline(G,at){
   clearTimeout(deadlineTimer);G.deadlineAt=at;
-  if(at!=null)deadlineTimer=setTimeout(()=>{if(updateClock()){bc();render()}},Math.max(0,at-Date.now()));
+  if(at!=null)deadlineTimer=setTimeout(()=>{if(!closing&&updateClock()){bc();render()}},Math.max(0,at-Date.now()));
 }
 function startClock(G){
   const now=Date.now();lastClockCheck=now;
@@ -219,30 +253,50 @@ function saveHost(){
   const game={...S.game,remainingMs:remaining(S.game,Date.now())};
   st("qm-host-S",JSON.stringify({...S,game}));st("qm-host-code",code);
 }
-function bc(){
+function bc(admission){
   if(!isHost)return;
+  S.disconnected=disconnected(S.game,Date.now());
   saveHost();
-  const {pending,...shared}=S;
-  if(online())pub("/state",{S:shared,left:remaining(S.game,Date.now())},{retain:true});
+  const {pending,memberships,retired,...shared}=S,G=S.game;
+  if(G.phase==="play"){
+    shared.currentAnswers=hasAnswers(G);
+    shared.sheets=Object.fromEntries(Object.entries(S.sheets).map(([id,sheet])=>[id,{...sheet,a:sheet.a.map((text,k)=>k===G.step?"":text)}]));
+  }
+  if(online()&&!closing)pub("/state",{S:shared,admission,left:remaining(G,Date.now())},{retain:true});
   botTick();
 }
 function receive(f,m){
+  if(closing)return;
+  if(f!=="host"&&f!=="bot1"&&m.t!=="join"&&
+      (m.room!==S.roomId||S.memberships[f]!==m.session))return;
   let changed=updateClock();
-  if(m.t==="join"||m.t==="heartbeat"){
+  const admitted=m.t==="join"&&act(f,m);
+  if(admitted||m.t==="heartbeat"&&m.room===S.roomId&&S.memberships[f]===m.session&&!S.departed.includes(f)){
     seen.set(f,Date.now());
     const resumed=updateClock();changed=changed||resumed;
   }
-  if(m.t!=="heartbeat")act(f,m);
-  if(changed||(m.t!=="heartbeat"&&m.t!=="draft")){bc();render()}
+  if(m.t!=="heartbeat"&&m.t!=="join")act(f,m);
+  if(m.t==="leave")changed=updateClock()||changed;
+  if(changed||m.t!=="heartbeat"&&m.t!=="draft"){
+    bc(admitted?m.token:undefined);render();
+  }
   else if(m.t==="draft")saveHost();
 }
 function pulse(){
   const now=Date.now(),heartbeat=now>=nextHeartbeat;
   if(heartbeat)nextHeartbeat=now+HEARTBEAT;
-  if(isHost&&S){
-    if(updateClock()){bc();render()}
-    else if(heartbeat&&S.game.remainingMs!=null)bc();
-  }else if(heartbeat&&S&&online())pub("/act",{pid:me,m:{t:"heartbeat"}});
+  if(isHost){
+    if(S&&!status&&!closing){
+      const changed=updateClock();
+      const presence=disconnected(S.game,now).join()!==S.disconnected.join();
+      if(changed||presence||heartbeat){bc();if(changed||presence)render()}
+    }
+  }else if(S){
+    if(heartbeat&&online()&&!leaving)pub("/act",{pid:me,m:{t:"heartbeat",room:S.roomId,session}});
+    if(online()&&now-lastHostAt>=LEASE&&!leaving&&!feedback.startsWith("Keine Rückmeldung")){
+      feedback="Keine Rückmeldung von der Spielleitung. Warte auf die Verbindung …";render();
+    }
+  }
   paintClock();pulseTimer=setTimeout(pulse,PULSE);
 }
 const botTasks=new Map();
@@ -259,29 +313,73 @@ function botTick(){
     },1500+Math.random()*3500);
   });
 }
-const dispatch=m=>{if(isHost)receive("host",m);else if(m.t!=="draft"||online())pub("/act",{pid:me,m})};
+const dispatch=m=>{if(isHost)receive("host",m);else if(S&&(m.t!=="draft"||online()))pub("/act",{pid:me,m:{...m,room:S.roomId,session}})};
 
 /* ---------- Verbindung (über einen öffentlichen MQTT-Server) ---------- */
-function link(onOpen,bi=0){
-  if(bi>=TRIES){err="Keine Verbindung zum Vermittlungsserver. Bitte später noch einmal versuchen oder ein anderes Netz probieren (WLAN oder Mobilfunk).";status="";render();return}
-  const c=mqtt.connect(BROKER,{clientId:"qm"+rid(),connectTimeout:20000,reconnectPeriod:5000});
+function disconnectRoom(){
+  attempt++;clearTimeout(deadlineTimer);
+  const c=mq;mq=null;c?.end(true);
+  S=null;live=false;isHost=false;me="";session=null;joinToken=null;leaving=false;closing=false;
+  status="";seen.clear();clockSample=null;showSettings=false;showInvite=false;showCats=false;confirmation=null;
+}
+function home(message){disconnectRoom();err="";retry=null;feedback=message;render()}
+function connectionFailure(message){disconnectRoom();err=message;render()}
+function connectRoom(action,message,onOpen){
+  retry=action;err="";feedback="";status=message;render();
+  const key=++attempt;
+  const available=()=>typeof mqtt!=="undefined"&&typeof mqtt.connect==="function";
+  if(available()){link(key,onOpen);return}
+  const script=document.getElementById("mqtt-lib");
+  const ready=()=>{
+    if(key!==attempt)return;
+    if(available())link(key,onOpen);
+    else{
+      retry=()=>location.reload();
+      connectionFailure("Die Verbindungsbibliothek konnte nicht geladen werden. Lade die Seite erneut.");
+    }
+  };
+  if(!script||script.dataset.failed){ready();return}
+  const finish=()=>{
+    clearTimeout(timer);script.removeEventListener("load",finish);script.removeEventListener("error",finish);ready();
+  };
+  const timer=setTimeout(finish,8000);
+  script.addEventListener("load",finish);script.addEventListener("error",finish);
+}
+function link(key,onOpen,bi=0){
+  if(key!==attempt)return;
+  if(bi>=TRIES){connectionFailure("Keine Verbindung zum Vermittlungsserver. Bitte versuche es erneut oder prüfe dein Netz.");return}
+  let c;
+  try{c=mqtt.connect(BROKER,{clientId:"qm"+rid(),connectTimeout:20000,reconnectPeriod:5000})}
+  catch(e){connectionFailure("Die Verbindung konnte nicht gestartet werden. Bitte versuche es erneut.");return}
+  mq=c;
   let first=false;
-  const t=setTimeout(()=>{if(!first){c.end(true);link(onOpen,bi+1)}},22000);
-  c.on("connect",()=>{if(!first){first=true;clearTimeout(t);onOpen(c);if(pulseTimer==null)pulse()}else if(c===mq){if(isHost){updateClock();bc();render()}else rejoin()}});
+  const t=setTimeout(()=>{if(!first&&key===attempt){mq=null;c.end(true);link(key,onOpen,bi+1)}},22000);
+  c.on("connect",()=>{
+    if(key!==attempt||mq!==c)return;
+    if(!first){first=true;clearTimeout(t);onOpen(c,key);if(pulseTimer==null)pulse()}
+    else if(isHost){feedback="Verbindung wiederhergestellt.";updateClock();bc();render()}
+    else c.subscribe(base()+"/state",()=>{if(mq===c)rejoin()});
+  });
   c.on("close",()=>{
-    if(c!==mq||!S)return;
-    if(isHost&&updateClock()){bc();render()}
+    if(c!==mq||!S||closing)return;
+    feedback="Verbindung unterbrochen. Quizmeister versucht, sie wiederherzustellen …";
+    if(isHost&&updateClock())bc();
     if(!isHost&&clockSample?.running)clockSample={left:displayTime(),running:false,at:Date.now()};
+    render();
   });
   c.on("error",()=>{});
 }
 function hostUp(n,restored){
-  isHost=true;me="host";status="Verbinde … (das kann bis zu einer Minute dauern)";render();
-  link(c=>{
-    mq=c;c.subscribe(base()+"/act");
-    c.on("message",(t,b)=>{try{const x=JSON.parse(b.toString());if(x.pid&&x.m)receive(x.pid,x.m)}catch(e){}});
-    if(!restored)S={players:[],game:lobby(),sheets:{},done:{},pending:{},settings:defaultSettings(),history:{},cats:loadCats()};
-    act("host",{t:"join",name:n});status="";bc();render();
+  isHost=true;me="host";
+  connectRoom(restored?resume:create,restored?"Raum wird wiederaufgenommen …":"Raum wird erstellt …",c=>{
+    c.on("message",(t,b)=>{if(mq!==c||!S||t!==base()+"/act")return;try{const x=JSON.parse(b.toString());if(x.pid&&x.m)receive(x.pid,x.m)}catch(e){}});
+    if(!restored)S={roomId:gameId(),players:[],departed:[],memberships:{},retired:{},disconnected:[],game:lobby(),sheets:{},done:{},pending:{},settings:defaultSettings(),history:{},cats:loadCats()};
+    c.subscribe(base()+"/act",error=>{
+      if(mq!==c)return;
+      if(error){connectionFailure("Der Raum konnte nicht geöffnet werden. Bitte versuche es erneut.");return}
+      act("host",{t:"join",name:n});status="";retry=null;bc();render();
+    });
+    setTimeout(()=>{if(mq===c&&status)connectionFailure("Der Raum antwortet nicht. Bitte versuche es erneut.")},10000);
   });
 }
 function create(){
@@ -292,31 +390,71 @@ function create(){
 }
 function resume(){
   try{S=JSON.parse(ls("qm-host-S"))}catch(e){S=null}
-  code=ls("qm-host-code");if(!S||!code)return;
+  code=ls("qm-host-code");
+  if(!S?.game||!validCode(code)){S=null;err="Der gespeicherte Raum konnte nicht gelesen werden.";render();return}
   restoreGame();
   err="";const n=(S.players.find(p=>p.id==="host")||{}).name||nameIn||"Spielleitung";hostUp(n,true);
 }
 function rejoin(){
-  live=true;pub("/act",{pid:me,m:{t:"join",name:nameIn.trim()}});
+  live=true;
+  if(leaving){sendLeave();return}
+  joinToken=gameId();pub("/act",{pid:me,m:{t:"join",token:joinToken,session,name:nameIn.trim(),room:S?.roomId,reconnect:!!S}},{qos:1});
   if(S?.game.phase==="play"&&draftScope===scope(S.game)&&S.game.remainingMs!=null)
     dispatch({t:"draft",scope:draftScope,text:draft});
 }
 function joinRoom(){
   const n=nameIn.trim(),c=codeIn.trim().toUpperCase();
-  if(!n||c.length!==4){err="Bitte Name und den 4-stelligen Code eingeben.";return render()}
-  err="";st("qm-name",n);st("qm-code",c);codeIn=c;code=c;me=myPid;status="Verbinde … (das kann bis zu einer Minute dauern)";render();
-  link(cl=>{
-    mq=cl;
-    cl.on("message",(t,b)=>{if(!live)return;try{
+  if(!n||!validCode(c)){err="Bitte gib deinen Namen und den vierstelligen Buchstabencode ein.";return render()}
+  st("qm-name",n);st("qm-code",c);codeIn=c;code=c;isHost=false;me=myPid;session=gameId();
+  connectRoom(joinRoom,"Verbindung wird aufgebaut …",cl=>{
+    status="Warte auf Antwort der Spielleitung …";render();
+    cl.on("message",(t,b)=>{if(cl!==mq||t!==base()+"/state")return;try{
       const m=JSON.parse(b.toString());
-      if(m.S&&m.S.players.some(p=>p.id===me)){
+      if(m.closed&&(!S||S.roomId===m.room)){home("Die Spielleitung hat den Raum beendet.");return}
+      if(!live||!m.S||S&&m.S.roomId!==S.roomId)return;
+      if(S&&m.S.departed?.includes(me)){home("Du hast den Raum verlassen.");return}
+      const admitted=joinToken&&m.admission===joinToken;
+      if((S||admitted)&&m.S.players.some(p=>p.id===me)){
+        lastHostAt=Date.now();
+        const connected=admitted&&!!S&&!!feedback||feedback.startsWith("Keine Rückmeldung");
+        if(connected)feedback="Verbindung wiederhergestellt.";
+        if(admitted)joinToken=null;
         const same=S&&JSON.stringify(S)===JSON.stringify(m.S);
         clockSample=m.left==null?null:{left:m.left,running:m.S.game.deadlineAt!=null,at:Date.now()};
-        if(!same||status){S=m.S;status="";render()}else paintClock();
+        if(!same||status||connected){S=m.S;status="";retry=null;render()}else paintClock();
       }
     }catch(e){}});
-    cl.subscribe(base()+"/state",()=>{setTimeout(rejoin,300)});
-    setTimeout(()=>{if(!S){err="Raum nicht gefunden. Bitte den Code prüfen und darauf achten, dass die Spielleitung die Seite offen hat.";status="";render()}},30000);
+    cl.subscribe(base()+"/state",error=>{
+      if(cl!==mq)return;
+      if(error)connectionFailure("Der Raum konnte nicht abonniert werden. Bitte versuche es erneut.");else rejoin();
+    });
+    setTimeout(()=>{if(cl===mq&&!S)connectionFailure("Raum antwortet nicht. Prüfe den Code und ob die Spielleitung die Seite offen hat.")},30000);
+  });
+}
+function sendLeave(){pub("/act",{pid:me,m:{t:"leave",room:S.roomId,session}},{qos:1})}
+function leaveRoom(){
+  if(!online()){feedback="Zum Verlassen muss die Spielleitung erreicht werden. Warte auf die Wiederverbindung.";render();return}
+  if(!leaving&&!confirm("Möchtest du den Raum verlassen?"))return;
+  leaving=true;sendLeave();feedback="Warte auf Bestätigung der Spielleitung …";render();
+  const c=mq;
+  setTimeout(()=>{if(mq===c&&leaving){feedback="Das Verlassen wurde noch nicht bestätigt. Du kannst es erneut versuchen.";render()}},6000);
+}
+function closeRoom(){
+  if(closing)return;
+  if(!online()){feedback="Der Raum kann erst nach Wiederverbindung für alle beendet werden.";render();return}
+  if(!confirm("Raum für alle beenden? Die aktuelle Partie kann danach nicht fortgesetzt werden."))return;
+  closing=true;feedback="Raum wird für alle beendet …";render();
+  const c=mq;
+  const failed=()=>{
+    if(c!==mq||!closing)return;
+    closing=false;feedback="Das Raumende konnte nicht bestätigt werden. Bitte versuche es erneut.";render();
+  };
+  const timer=setTimeout(failed,8000);
+  c.publish(base()+"/state",JSON.stringify({closed:true,room:S.roomId}),{qos:1,retain:true},error=>{
+    if(c!==mq)return;
+    clearTimeout(timer);
+    if(error){failed();return}
+    st("qm-host-S","");st("qm-host-code","");home("Du hast den Raum beendet.");
   });
 }
 
@@ -336,6 +474,45 @@ function paintClock(){
   if(e.textContent!==text)e.textContent=text;
   e.className="clock"+(seconds<=10?" urgent":"");
 }
+async function copyInvitation(){
+  const url=invitation();if(!url)return;
+  try{await navigator.clipboard.writeText(url);feedback="Einladungslink kopiert.";render()}
+  catch(e){
+    feedback="Bitte kopiere den markierten Einladungslink.";render();
+    const field=document.getElementById("invite-url");field?.focus();field?.select();
+  }
+}
+async function shareInvitation(){
+  try{await navigator.share({title:"Quizmeister",url:invitation()})}
+  catch(e){if(e.name!=="AbortError"){feedback="Teilen fehlgeschlagen. Du kannst den Link kopieren.";render()}}
+}
+function roomControls(send){
+  const url=invitation();
+  const menu=h("div",{class:"card"},h("div",{class:"btns"},
+    isHost?h("button",{class:"s",onclick:()=>{showSettings=!showSettings;render()},ariaExpanded:String(showSettings)},"Einstellungen"):null,
+    url&&S.game.phase!=="lobby"&&h("button",{class:"s",onclick:()=>{showInvite=!showInvite;render()},ariaExpanded:String(showInvite)},"Einladen"),
+    h("button",{class:"s",onclick:isHost?closeRoom:leaveRoom},isHost?"Raum beenden":"Raum verlassen")));
+  if(url&&(S.game.phase==="lobby"||showInvite))menu.append(h("input",{id:"invite-url",value:url,readOnly:true,ariaLabel:"Einladungslink"}),
+    h("div",{class:"btns"},h("button",{class:"s",onclick:copyInvitation},"Einladungslink kopieren"),
+      typeof navigator.share==="function"&&h("button",{class:"s",onclick:shareInvitation},"Link teilen")));
+  if(isHost&&showSettings)menu.append(h("button",{class:"s",onclick:()=>{
+    if(confirm("Punkte zurücksetzen und in den Warteraum wechseln? Gespielte Kombinationen bleiben gespeichert."))send({t:"reset"});
+  }},"Punkte zurücksetzen"));
+  return menu;
+}
+function waitingView(G){
+  const missing=new Set(S.disconnected);
+  if(!isHost&&Date.now()-lastHostAt>=LEASE)missing.add("host");
+  const count=G.order.filter(id=>submitted(G,id)).length;
+  const pause=G.remainingMs!=null&&(G.deadlineAt==null||missing.has("host"));
+  const left=G.order.filter(id=>S.departed.includes(id)).map(nm);
+  const offline=G.order.filter(id=>missing.has(id)).map(nm);
+  const reasons=[left.length&&`Raum verlassen: ${left.join(", ")}.`,offline.length&&`Verbindung unterbrochen: ${offline.join(", ")}.`].filter(Boolean).join(" ");
+  return h("div",{class:"card"},h("b",{},`${count} von ${G.order.length} haben abgegeben`),
+    G.order.map(id=>h("div",{class:"row"},h("span",{},nm(id)),h("span",{class:submitted(G,id)?"ok":"mut"},
+      [submitted(G,id)?"Abgegeben":"Antwort ausstehend",S.departed.includes(id)?"Raum verlassen":missing.has(id)?"Verbindung unterbrochen":""].filter(Boolean).join(" · ")))),
+    pause&&h("p",{class:"mut"},`Zeit pausiert. ${reasons||"Warte auf die Verbindung zur Spielleitung."}`));
+}
 function render(){
   const f=document.activeElement&&document.activeElement.id;
   const active=S?.game.phase==="play"?scope(S.game):null;
@@ -347,10 +524,10 @@ function render(){
 let confirmation=null;
 function view(){
   const root=h("div",{},h("h1",{},"Quizmeister"));
-  if(err)root.append(h("div",{class:"card no"},err));
-  if(status)root.append(h("div",{class:"card"},status));
+  if(err)root.append(h("div",{class:"card no",role:"alert"},err,retry&&h("button",{class:"s",onclick:retry},"Erneut versuchen")));
+  if(feedback)root.append(h("p",{class:"card",role:"status"},feedback));
+  if(status){root.append(h("div",{class:"card loading",role:"status"},h("span",{class:"spinner",ariaHidden:"true"}),status));return root}
   if(!S){
-    if(status)return root;
     root.append(h("div",{class:"card"},h("b",{},"Dein Name"),h("input",{id:"nm",value:nameIn,placeholder:"Name",oninput:e=>{nameIn=e.target.value}})));
     root.append(h("div",{class:"card"},h("b",{},"Neues Spiel"),h("button",{onclick:create},"Raum erstellen")));
     if(ls("qm-host-S"))root.append(h("div",{class:"card"},h("button",{class:"s",onclick:resume},"Letzten Raum "+ls("qm-host-code")+" fortsetzen")));
@@ -365,7 +542,14 @@ function view(){
     if(!armed(t)){confirmation={t,scope:current};render();return}
     confirmation=null;send({t});
   };
+  root.append(roomControls(send));
   if(P.length)root.append(h("div",{class:"chips"},P.map(p=>h("span",{class:"chip"},p.name+": "+(sc[p.id]||0)))));
+  const departed=o.filter(id=>S.departed.includes(id));
+  if(departed.length&&!G.scored)root.append(h("div",{class:"card",role:"status"},
+    departed.map(nm).join(", ")+" hat den Raum verlassen. Die Runde wartet auf die Rückkehr.",
+    isHost&&h("button",{class:"s",onclick:()=>{
+      if(confirm("Aktuelle Runde ohne Punktevergabe abbrechen? Bereits vergebene Punkte bleiben erhalten."))send({t:"abort"});
+    }},"Runde ohne Punkte abbrechen")));
   if(G.phase!=="play"&&G.notice)root.append(h("p",{class:"card",role:"status"},G.notice));
   if(G.phase==="lobby"||G.scored)root.append(settingsView(send));
   if(!G.phase||G.phase==="lobby"){
@@ -374,13 +558,14 @@ function view(){
     root.append(catsView(send,arm,armed));
   }else if(G.phase==="play"){
     if(G.remainingMs!=null)root.append(h("div",{id:"clock",class:"clock",role:"timer"}));
+    root.append(waitingView(G));
     const i=o.indexOf(me);
     if(i<0)root.append(h("div",{class:"card"},"Eine Runde läuft gerade. Du bist in der nächsten dabei."));
     else{
       const n=o.length,ow=sheetAt(o,i,G.step),s=S.sheets[ow],p=G.prompts[G.step],mine=submitted(G,me),last=G.step+1===G.prompts.length;
       const redraw=t=>()=>{
         if(scope(S.game)!==current)return;
-        const confirmed=hasAnswers(S.game);
+        const confirmed=isHost?hasAnswers(S.game):S.currentAnswers;
         if(confirmed&&!confirm("Beim Neuziehen werden die Antworten für diesen Begriff gelöscht. Möchtest du neu ziehen?"))return;
         send({t,confirmed});
       };
@@ -389,7 +574,7 @@ function view(){
       const prev=G.prompts.slice(0,G.step).map((_,k)=>k);
       const sub=skip=>{if(draftScope!==current||(!skip&&!draft.trim()))return;const text=draft;draft="";send({t:"submit",text,skip})};
       const input=e=>{draft=e.target.value;if(G.remainingMs!=null)send({t:"draft",text:draft})};
-      const icard=mine?h("div",{class:"card"},"Fertig. Warte auf die anderen … ("+o.filter(u=>submitted(G,u)).length+"/"+n+")"):h("div",{class:"card"},prev.length>0&&h("div",{},h("div",{class:"mut"},"Auf deinem Zettel steht schon:"),prev.map(k=>h("div",{class:"row"},h("span",{},G.prompts[k].l+" · "+G.prompts[k].c),h("b",{},s.a[k]||"–")))),h("input",{id:"ans",value:draft,placeholder:p.c+" mit "+p.l,autocomplete:"off",oninput:input,onkeydown:e=>{if(e.key==="Enter")sub(false)}}),h("button",{onclick:()=>sub(false)},!last?"Fertig, Zettel weiterreichen":"Fertig"),h("button",{class:"s",onclick:()=>sub(true)},"Mir fällt nichts ein, weiter"),!last&&h("div",{class:"mut"},"Danach geht dein Zettel an "+nm(o[(i+1)%n])+"."));
+      const icard=mine?h("div",{class:"card"},"Deine Antwort ist abgegeben."):h("div",{class:"card"},prev.length>0&&h("div",{},h("div",{class:"mut"},"Auf deinem Zettel steht schon:"),prev.map(k=>h("div",{class:"row"},h("span",{},G.prompts[k].l+" · "+G.prompts[k].c),h("b",{},s.a[k]||"–")))),h("input",{id:"ans",value:draft,placeholder:p.c+" mit "+p.l,autocomplete:"off",oninput:input,onkeydown:e=>{if(e.key==="Enter")sub(false)}}),h("button",{onclick:()=>sub(false)},!last?"Fertig, Zettel weiterreichen":"Fertig"),h("button",{class:"s",onclick:()=>sub(true)},"Mir fällt nichts ein, weiter"),!last&&h("div",{class:"mut"},"Danach geht dein Zettel an "+nm(o[(i+1)%n])+"."));
       root.append(h("div",{class:"duo"},pcard,icard));
     }
   }else{
@@ -402,10 +587,9 @@ function view(){
     });
     root.append(h("div",{class:"card tw wide"},h("b",{},"Gesamtübersicht"),T));
     if(G.scored)root.append(h("div",{class:"card"},h("b",{},(G.winners||[]).length?"Gewonnen: "+G.winners.map(nm).join(", "):"Diese Runde hat niemand gewonnen."),isHost?h("button",{onclick:()=>send({t:"start"})},"Neue Runde"):h("p",{class:"mut"},"Warte auf die Spielleitung für die nächste Runde.")));
-    else if(isHost)root.append(h("button",{onclick:()=>send({t:"score"})},"Punkte vergeben"));
+    else if(isHost&&!departed.length)root.append(h("button",{onclick:()=>send({t:"score"})},"Punkte vergeben"));
   }
   if(G.scored)root.append(catsView(send,arm,armed));
-  if(isHost)root.append(h("p",{},h("button",{class:"s",onclick:arm("reset")},armed("reset")?"Wirklich alles zurücksetzen? Nochmal tippen":"Punkte zurücksetzen")));
   return root;
 }
 function settingsView(send){
