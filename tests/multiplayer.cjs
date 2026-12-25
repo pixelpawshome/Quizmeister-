@@ -330,6 +330,11 @@ function runMultiplayerTests(html, report) {
     assert(host.device.copied===url&&host.device.shared===url,'Kopieren und Teilen verwenden ausschließlich den Raumcode');
     const guest=h.browser(new Map(),{search:`?raum=${host.app.code.toLowerCase()}&name=Fremd`});
     assert(byId(guest.root,'cd').value===host.app.code&&!byId(guest.root,'nm').value&&!guest.app.state,'Nur Raumcode vorgeschlagen, kein automatischer Beitritt');
+    const panels=guest.root.children[0].children;
+    const namePanel=panels.findIndex(panel=>byId(panel,'nm'));
+    const joinPanel=panels.findIndex(panel=>byId(panel,'cd'));
+    const createPanel=panels.findIndex(panel=>button(panel,'Raum erstellen'));
+    assert(namePanel>=0&&namePanel<joinPanel&&joinPanel<createPanel,'Startseite zeigt Name, Beitreten und Erstellen in dieser Reihenfolge');
     byId(guest.root,'nm').oninput({target:{value:'Gast per Link'}});
     button(guest.root,'Beitreten').onclick();h.tick();
     assert(guest.app.state?.players.some(p=>p.name==='Gast per Link'),'Beitritt mit selbst eingegebenem Namen');

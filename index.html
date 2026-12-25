@@ -673,9 +673,9 @@ function view(pass,celebrate){
   if(status){root.append(h("div",{class:"card loading",role:"status"},h("span",{class:"spinner",ariaHidden:"true"}),status));return root}
   if(!S){
     root.append(helpView(),h("div",{class:"card"},h("label",{htmlFor:"nm"},h("b",{},"Dein Name")),h("input",{id:"nm",value:nameIn,placeholder:"Name",autocomplete:"nickname",oninput:e=>{nameIn=e.target.value}})));
+    root.append(h("div",{class:"card"},h("label",{htmlFor:"cd"},h("b",{},"Einem Spiel beitreten")),h("input",{id:"cd",value:codeIn,placeholder:"Raumcode (4 Buchstaben)",maxLength:4,autocapitalize:"characters",oninput:e=>{codeIn=e.target.value}}),h("button",{onclick:joinRoom},"Beitreten")));
     root.append(h("div",{class:"card"},h("b",{},"Neues Spiel"),h("button",{onclick:create},"Raum erstellen")));
     if(ls("qm-host-S"))root.append(h("div",{class:"card"},h("button",{class:"s",onclick:resume},"Letzten Raum "+ls("qm-host-code")+" fortsetzen")));
-    root.append(h("div",{class:"card"},h("label",{htmlFor:"cd"},h("b",{},"Einem Spiel beitreten")),h("input",{id:"cd",value:codeIn,placeholder:"Raumcode (4 Buchstaben)",maxLength:4,autocapitalize:"characters",oninput:e=>{codeIn=e.target.value}}),h("button",{onclick:joinRoom},"Beitreten")));
     return root;
   }
   const G=S.game,sc=G.scores||{},o=G.order||[],P=S.players;
