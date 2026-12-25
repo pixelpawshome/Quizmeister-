@@ -47,81 +47,118 @@ const ls=k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},st=(k,v)
 const sh=a=>[...a].sort(()=>Math.random()-.5),pick=a=>a[Math.floor(Math.random()*a.length)];
 const ok=(a,v)=>!!(a&&a.trim())&&v!==false;
 const rid=()=>"p"+Math.random().toString(36).slice(2,10);
+const gameId=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,"0")).join("");
 const h=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a==="class")e.className=p[a];else if(a==="onclick")e.onclick=p[a];else if(a==="oninput")e.oninput=p[a];else if(a==="onkeydown")e.onkeydown=p[a];else e[a]=p[a]}k.flat().forEach(c=>{if(c!==null&&c!==false&&c!==undefined)e.append(c)});return e};
 let S=null,isHost=false,me="",peer=null,conn=null,conns={},code="",err="",status="";
-let draft="",nameIn=ls("qm-name"),codeIn=ls("qm-code"),newCat="",showCats=false,armReset=false,armRedraw=false;
+let draft="",draftScope=null,nameIn=ls("qm-name"),codeIn=ls("qm-code"),newCat="",showCats=false;
 let myPid=ls("qm-pid")||rid();st("qm-pid",myPid);
 const loadCats=()=>{try{const c=JSON.parse(ls("qm-cats2"));if(Array.isArray(c)&&c.length)return c}catch(e){}return [...CATS]};
 const nm=id=>(S.players.find(p=>p.id===id)||{}).name||"?";
-const heldOf=(o,i)=>o[(((i-4)%o.length)+o.length)%o.length];
+const ROUND_SIZE=5,MAX_PLAYERS=5;
+const sheetAt=(o,i,step)=>o[((i-step)%o.length+o.length)%o.length];
+const heldOf=(G,i)=>sheetAt(G.order,i,G.prompts.length-1);
+const lobby=()=>({phase:"lobby",id:gameId()});
+const taskId=G=>`${G.prompts[G.step].id}:${G.prompts[G.step].revision}`;
+const scope=G=>G.phase==="play"?taskId(G):`${G.id}:${G.phase}:${G.reviewRevision||0}`;
+const submitted=(G,id)=>S.done[id]===taskId(G);
+const hasAnswers=G=>G.order.some(id=>S.sheets[id].a[G.step]?.trim());
+
+function restoreGame(){
+  const G=S.game;
+  if(G.id)return;
+  G.id=gameId();
+  if(G.phase==="lobby")return;
+  G.prompts.forEach((p,i)=>{p.id=`${G.id}:${i}`;p.revision=0});
+  G.deadlineAt=null;
+  G.reviewRevision=0;
+  S.done=G.phase==="play"?Object.fromEntries(Object.entries(S.done||{})
+    .filter(([,d])=>d.r===G.round&&d.s===G.step).map(([id])=>[id,taskId(G)])):{};
+}
 
 /* ---------- Spiellogik (läuft nur auf dem Gerät der Spielleitung) ---------- */
 const wl=(ex=[])=>{const pool=[];for(const l in LW)if(!ex.includes(l))for(let i=0;i<LW[l];i++)pool.push(l);return pick(pool)};
 function drawCats(n,ex=[]){
-  const pool=S.cats.length>=5?S.cats:CATS,res=[];
-  const take=()=>{const f=sh(pool.filter(c=>!(S.used||[]).includes(c)&&!ex.includes(c)&&!res.includes(c)));res.push(...f.slice(0,n-res.length))};
-  take();if(res.length<n){S.used=[];take()}
-  S.used=[...(S.used||[]),...res];return res;
+  const unique=[...new Set(S.cats)];
+  const pool=(unique.length<Math.max(n,ex.length)?CATS:unique).filter(c=>!ex.includes(c));
+  if(pool.length<n)return [];
+  const used=new Set(S.used||[]);
+  const fresh=sh(pool.filter(c=>!used.has(c))).slice(0,n);
+  const res=[...fresh,...sh(pool.filter(c=>used.has(c))).slice(0,n-fresh.length)];
+  S.used=[...(fresh.length<n?[]:used),...res];return res;
 }
 function act(f,m){
   const G=S.game,P=S.players,o=G.order||[],H=f==="host",pl=P.find(p=>p.id===f);
   if(m.t==="join"){if(pl)pl.name=m.name;else P.push({id:f,name:m.name});return}
-  if(!pl)return;
-  if(m.t==="cat+"&&m.n){S.cats.push(String(m.n).slice(0,40));st("qm-cats2",JSON.stringify(S.cats));return}
-  if(m.t==="cat-"){S.cats.splice(m.i,1);st("qm-cats2",JSON.stringify(S.cats));return}
-  if(m.t==="cats-reset"){S.cats=[...CATS];st("qm-cats2",JSON.stringify(S.cats));return}
+  if(!pl||m.scope!==scope(G))return;
+  if(G.phase==="lobby"){
+    if(m.t==="cat+"&&m.n){S.cats.push(String(m.n).slice(0,40));st("qm-cats2",JSON.stringify(S.cats));return}
+    if(m.t==="cat-"){S.cats.splice(m.i,1);st("qm-cats2",JSON.stringify(S.cats));return}
+    if(m.t==="cats-reset"){S.cats=[...CATS];st("qm-cats2",JSON.stringify(S.cats));return}
+  }
   if(m.t==="submit"&&G.phase==="play"){
-    const i=o.indexOf(f),n=o.length;
-    if(i<0||(S.done[f]&&S.done[f].r===G.round&&S.done[f].s===G.step))return;
-    S.sheets[o[(((i-G.step)%n)+n)%n]].a[G.step]=m.skip?"":String(m.text||"").slice(0,60);
-    S.done[f]={r:G.round,s:G.step};
-    if(o.every(u=>S.done[u]&&S.done[u].r===G.round&&S.done[u].s===G.step)){if(G.step>=4){G.phase="check";G.view=0}else G.step++}
+    const i=o.indexOf(f);
+    if(i<0||submitted(G,f))return;
+    S.sheets[sheetAt(o,i,G.step)].a[G.step]=m.skip?"":String(m.text||"").slice(0,60);
+    S.done[f]=taskId(G);
+    if(o.every(u=>submitted(G,u))){
+      S.done={};delete G.notice;delete G.redrawConfirmationFor;G.deadlineAt=null;
+      if(G.step+1===G.prompts.length){G.phase="check";G.view=0}else G.step++;
+    }
     return;
   }
-  if(m.t==="redraw"&&G.phase==="play"&&o.includes(f)){
-    G.prompts[G.step].l=wl(G.prompts.map(x=>x.l));S.done={};o.forEach(u=>S.sheets[u].a[G.step]="");return;
-  }
-  if(m.t==="redrawcat"&&G.phase==="play"&&o.includes(f)){
-    G.prompts[G.step].c=drawCats(1,G.prompts.map(x=>x.c))[0];S.done={};o.forEach(u=>S.sheets[u].a[G.step]="");return;
+  if((m.t==="redraw"||m.t==="redrawcat")&&G.phase==="play"&&o.includes(f)){
+    if(hasAnswers(G)&&m.confirmed!==true){G.redrawConfirmationFor=f;return}
+    delete G.redrawConfirmationFor;
+    const p=G.prompts[G.step];
+    if(m.t==="redrawcat"){
+      const [category]=drawCats(1,G.prompts.map(x=>x.c));
+      if(category===undefined){G.notice="Kein anderer Begriff verfügbar. Der bisherige Begriff bleibt erhalten.";return}
+      p.c=category;
+    }else p.l=wl(G.prompts.map(x=>x.l));
+    p.revision++;delete G.notice;G.deadlineAt=null;
+    S.done={};o.forEach(u=>S.sheets[u].a[G.step]="");return;
   }
   if(!H)return;
-  if(m.t==="view"){G.view=Math.max(0,Math.min(4,m.k|0));return}
+  if(m.t==="view"&&G.phase==="check"){G.view=Math.max(0,Math.min(G.prompts.length-1,m.k|0));return}
   if(m.t==="botadd"&&!P.some(p=>p.id==="bot1")){P.push({id:"bot1",name:"🤖 Robo"});return}
   if(m.t==="botdel"&&G.phase==="lobby"){S.players=P.filter(p=>p.id!=="bot1");return}
   if(m.t==="start"&&P.length>=2&&(G.phase==="lobby"||G.scored)){
-    const oo=sh(P.map(p=>p.id)).slice(0,5),cs=drawCats(5),ls2=[];for(let q=0;q<5;q++)ls2.push(wl(ls2));
-    S.sheets={};oo.forEach(u=>S.sheets[u]={a:["","","","",""],v:[null,null,null,null,null]});S.done={};
-    S.game={phase:"play",round:(G.round||0)+1,step:0,order:oo,prompts:cs.map((c,i)=>({l:ls2[i],c})),scores:G.scores||{},scored:false,winners:[]};
+    const oo=sh(P.map(p=>p.id)).slice(0,MAX_PLAYERS),cs=drawCats(ROUND_SIZE),letters=[],id=gameId();
+    const prompts=cs.map((c,i)=>{const l=wl(letters);letters.push(l);return {id:`${id}:${i}`,revision:0,l,c}});
+    S.sheets={};oo.forEach(u=>S.sheets[u]={a:prompts.map(()=>""),v:prompts.map(()=>null)});S.done={};
+    S.game={id,phase:"play",round:(G.round||0)+1,step:0,order:oo,prompts,deadlineAt:null,reviewRevision:0,scores:G.scores||{},scored:false,winners:[]};
     return;
   }
-  if(m.t==="tog"&&G.phase==="check"&&!G.scored&&S.sheets[m.ow]){const s=S.sheets[m.ow];s.v[m.k]=!ok(s.a[m.k],s.v[m.k]);return}
+  if(m.t==="tog"&&G.phase==="check"&&!G.scored&&o.includes(m.ow)&&G.prompts[m.k]){
+    const s=S.sheets[m.ow];s.v[m.k]=!ok(s.a[m.k],s.v[m.k]);G.reviewRevision++;return;
+  }
   if(m.t==="score"&&G.phase==="check"&&!G.scored){
     const win=[];
-    o.forEach((u,i)=>{const s=S.sheets[heldOf(o,i)];if([0,1,2,3,4].every(k=>ok(s.a[k],s.v[k]))){win.push(u);G.scores[u]=(G.scores[u]||0)+1}});
-    G.winners=win;G.scored=true;return;
+    o.forEach((u,i)=>{const s=S.sheets[heldOf(G,i)];if(G.prompts.every((_,k)=>ok(s.a[k],s.v[k]))){win.push(u);G.scores[u]=(G.scores[u]||0)+1}});
+    G.winners=win;G.scored=true;G.reviewRevision++;return;
   }
-  if(m.t==="reset"){S.game={phase:"lobby"};S.sheets={};S.done={};S.used=[]}
+  if(m.t==="reset"){S.game=lobby();S.sheets={};S.done={};S.used=[]}
 }
 let mq=null,live=false;
 const BROKER="wss://broker.emqx.io:8084/mqtt",TRIES=3;
 const base=()=>"quizmeister-qm/"+code;
 const pub=(t,o,opt)=>{if(mq)mq.publish(base()+t,JSON.stringify(o),opt||{})};
 const bc=()=>{if(!isHost)return;st("qm-host-S",JSON.stringify(S));st("qm-host-code",code);pub("/state",{S},{retain:true});botTick()};
-const botDone=new Set();
+const botTasks=new Map();
 function botTick(){
   if(!S||S.game.phase!=="play")return;
   const G=S.game;
   (G.order||[]).filter(u=>u.startsWith("bot")).forEach(u=>{
-    const p=G.prompts[G.step],key=u+G.round+G.step+p.l+p.c;
-    if(botDone.has(key)||(S.done[u]&&S.done[u].r===G.round&&S.done[u].s===G.step))return;
-    botDone.add(key);
+    const p=G.prompts[G.step],key=taskId(G),letter=p.l;
+    if(botTasks.get(u)===key||submitted(G,u))return;
+    botTasks.set(u,key);
     setTimeout(()=>{
-      if(!S||S.game.phase!=="play"||S.game.round!==G.round||S.game.step!==G.step)return;
-      act(u,{t:"submit",text:p.l+pick(["ala","ino","eru","oma","uli","ando"]),skip:Math.random()<.15});bc();render();
+      if(!S||S.game.phase!=="play"||taskId(S.game)!==key)return;
+      act(u,{t:"submit",scope:key,text:letter+pick(["ala","ino","eru","oma","uli","ando"]),skip:Math.random()<.15});bc();render();
     },1500+Math.random()*3500);
   });
 }
-const send=m=>{if(isHost){act("host",m);bc();render()}else pub("/act",{pid:me,m})};
+const dispatch=m=>{if(isHost){act("host",m);bc();render()}else pub("/act",{pid:me,m})};
 
 /* ---------- Verbindung (über einen öffentlichen MQTT-Server) ---------- */
 function link(onOpen,bi=0){
@@ -129,7 +166,7 @@ function link(onOpen,bi=0){
   const c=mqtt.connect(BROKER,{clientId:"qm"+rid(),connectTimeout:20000,reconnectPeriod:5000});
   let first=false;
   const t=setTimeout(()=>{if(!first){c.end(true);link(onOpen,bi+1)}},22000);
-  c.on("connect",()=>{if(!first){first=true;clearTimeout(t);onOpen(c)}else if(!isHost)rejoin()});
+  c.on("connect",()=>{if(!first){first=true;clearTimeout(t);onOpen(c)}else if(isHost)bc();else rejoin()});
   c.on("error",()=>{});
 }
 function hostUp(n,restored){
@@ -137,7 +174,7 @@ function hostUp(n,restored){
   link(c=>{
     mq=c;c.subscribe(base()+"/act");
     c.on("message",(t,b)=>{try{const x=JSON.parse(b.toString());if(x.pid&&x.m){act(x.pid,x.m);bc();render()}}catch(e){}});
-    if(!restored)S={players:[],game:{phase:"lobby"},sheets:{},done:{},cats:loadCats()};
+    if(!restored)S={players:[],game:lobby(),sheets:{},done:{},cats:loadCats()};
     act("host",{t:"join",name:n});status="";bc();render();
   });
 }
@@ -150,6 +187,7 @@ function create(){
 function resume(){
   try{S=JSON.parse(ls("qm-host-S"))}catch(e){S=null}
   code=ls("qm-host-code");if(!S||!code)return;
+  restoreGame();
   err="";const n=(S.players.find(p=>p.id==="host")||{}).name||nameIn||"Spielleitung";hostUp(n,true);
 }
 function rejoin(){live=false;pub("/act",{pid:me,m:{t:"join",name:nameIn.trim()}});live=true}
@@ -168,11 +206,12 @@ function joinRoom(){
 /* ---------- Oberfläche ---------- */
 function render(){
   const f=document.activeElement&&document.activeElement.id;
+  const active=S?.game.phase==="play"?scope(S.game):null;
+  if(draftScope!==active){draft="";draftScope=active}
   app.replaceChildren(view());
   const i=f&&document.getElementById(f);if(i)i.focus();else if(!f){const a=document.getElementById("ans");if(a&&matchMedia("(min-width:900px)").matches)a.focus()}
 }
-const arms={l:false,c:false,r:false};
-const arm=(k,t)=>()=>{if(!arms[k]){Object.keys(arms).forEach(x=>arms[x]=false);arms[k]=true;render();return}arms[k]=false;send({t})};
+let confirmation=null;
 function view(){
   const root=h("div",{},h("h1",{},"Quizmeister"));
   if(err)root.append(h("div",{class:"card no"},err));
@@ -186,44 +225,56 @@ function view(){
     return root;
   }
   const G=S.game,sc=G.scores||{},o=G.order||[],P=S.players;
+  const current=G.id?scope(G):null;
+  const send=m=>dispatch({...m,scope:current});
+  const armed=t=>confirmation?.t===t&&confirmation.scope===current;
+  const arm=t=>()=>{
+    if(!armed(t)){confirmation={t,scope:current};render();return}
+    confirmation=null;send({t});
+  };
   if(P.length)root.append(h("div",{class:"chips"},P.map(p=>h("span",{class:"chip"},p.name+": "+(sc[p.id]||0)))));
   if(!G.phase||G.phase==="lobby"){
     root.append(h("div",{class:"card"},h("div",{class:"mut"},"Raumcode"),h("div",{class:"code"},code||codeIn.toUpperCase()),h("b",{},"Warteraum"),h("p",{class:"mut"},"Die Reihenfolge, in der die Zettel weitergereicht werden, wird zu Beginn jeder Runde zufällig neu gemischt."),P.map((p,i)=>h("div",{class:"row"},(i+1)+". "+p.name)),isHost?(P.length>=2?h("button",{onclick:()=>send({t:"start"})},"Runde starten"):h("p",{class:"mut"},"Mindestens 2 Mitspielende nötig.")):h("p",{class:"mut"},"Warte, bis die Spielleitung die Runde startet.")));
     if(isHost){const hb=S.players.some(p=>p.id==="bot1");root.append(h("div",{class:"card"},h("button",{class:"s",onclick:()=>send({t:hb?"botdel":"botadd"})},hb?"🤖 Roboter entfernen":"🤖 Test-Roboter hinzufügen"),h("div",{class:"mut"},"Der Roboter schreibt Platzhalter-Antworten und lässt manchmal ein Feld frei. Gedacht zum Testen allein.")))}
-    root.append(catsView());
+    root.append(catsView(send,arm,armed));
   }else if(G.phase==="play"){
     const i=o.indexOf(me);
     if(i<0)root.append(h("div",{class:"card"},"Eine Runde läuft gerade. Du bist in der nächsten dabei."));
     else{
-      const n=o.length,ow=o[(((i-G.step)%n)+n)%n],s=S.sheets[ow],p=G.prompts[G.step],mine=S.done[me]&&S.done[me].r===G.round&&S.done[me].s===G.step;
-      const warn="Sicher? Antworten zu diesem Begriff werden gelöscht – nochmal tippen";
-      const pcard=h("div",{class:"card"},h("div",{class:"mut"},"Runde "+G.round+" · Begriff "+(G.step+1)+" von 5"),h("div",{class:"big"},p.l),h("div",{class:"cat"},p.c),h("div",{class:"btns"},h("button",{class:"s",onclick:arm("l","redraw")},arms.l?warn:"Anderen Buchstaben ziehen"),h("button",{class:"s",onclick:arm("c","redrawcat")},arms.c?warn:"Anderen Begriff ziehen")),h("div",{class:"mut"},"Reihenfolge: "+o.map(nm).join(" → ")+" → "+nm(o[0])));
-      const prev=[0,1,2,3,4].filter(k=>k<G.step);
-      const sub=skip=>{if(!skip&&!draft.trim())return;send({t:"submit",text:draft,skip});draft=""};
-      const icard=mine?h("div",{class:"card"},"Fertig. Warte auf die anderen … ("+o.filter(u=>S.done[u]&&S.done[u].r===G.round&&S.done[u].s===G.step).length+"/"+n+")"):h("div",{class:"card"},prev.length>0&&h("div",{},h("div",{class:"mut"},"Auf deinem Zettel steht schon:"),prev.map(k=>h("div",{class:"row"},h("span",{},G.prompts[k].l+" · "+G.prompts[k].c),h("b",{},s.a[k]||"–")))),h("input",{id:"ans",value:draft,placeholder:p.c+" mit "+p.l,autocomplete:"off",oninput:e=>{draft=e.target.value},onkeydown:e=>{if(e.key==="Enter")sub(false)}}),h("button",{onclick:()=>sub(false)},G.step<4?"Fertig, Zettel weiterreichen":"Fertig"),h("button",{class:"s",onclick:()=>sub(true)},"Mir fällt nichts ein, weiter"),G.step<4&&h("div",{class:"mut"},"Danach geht dein Zettel an "+nm(o[(i+1)%n])+"."));
+      const n=o.length,ow=sheetAt(o,i,G.step),s=S.sheets[ow],p=G.prompts[G.step],mine=submitted(G,me),last=G.step+1===G.prompts.length;
+      const redraw=t=>()=>{
+        if(scope(S.game)!==current)return;
+        const confirmed=hasAnswers(S.game);
+        if(confirmed&&!confirm("Beim Neuziehen werden die Antworten für diesen Begriff gelöscht. Möchtest du neu ziehen?"))return;
+        send({t,confirmed});
+      };
+      const notice=G.redrawConfirmationFor===me?"Inzwischen liegen Antworten vor. Bitte wähle das Neuziehen erneut und bestätige es.":G.notice;
+      const pcard=h("div",{class:"card"},h("div",{class:"mut"},"Runde "+G.round+" · Begriff "+(G.step+1)+" von "+G.prompts.length),h("div",{class:"big"},p.l),h("div",{class:"cat"},p.c),h("div",{class:"btns"},h("button",{class:"s",onclick:redraw("redraw")},"Anderen Buchstaben ziehen"),h("button",{class:"s",onclick:redraw("redrawcat")},"Anderen Begriff ziehen")),notice&&h("p",{class:"mut",role:"status"},notice),h("div",{class:"mut"},"Reihenfolge: "+o.map(nm).join(" → ")+" → "+nm(o[0])));
+      const prev=G.prompts.slice(0,G.step).map((_,k)=>k);
+      const sub=skip=>{if(draftScope!==current||(!skip&&!draft.trim()))return;const text=draft;draft="";send({t:"submit",text,skip})};
+      const icard=mine?h("div",{class:"card"},"Fertig. Warte auf die anderen … ("+o.filter(u=>submitted(G,u)).length+"/"+n+")"):h("div",{class:"card"},prev.length>0&&h("div",{},h("div",{class:"mut"},"Auf deinem Zettel steht schon:"),prev.map(k=>h("div",{class:"row"},h("span",{},G.prompts[k].l+" · "+G.prompts[k].c),h("b",{},s.a[k]||"–")))),h("input",{id:"ans",value:draft,placeholder:p.c+" mit "+p.l,autocomplete:"off",oninput:e=>{draft=e.target.value},onkeydown:e=>{if(e.key==="Enter")sub(false)}}),h("button",{onclick:()=>sub(false)},!last?"Fertig, Zettel weiterreichen":"Fertig"),h("button",{class:"s",onclick:()=>sub(true)},"Mir fällt nichts ein, weiter"),!last&&h("div",{class:"mut"},"Danach geht dein Zettel an "+nm(o[(i+1)%n])+"."));
       root.append(h("div",{class:"duo"},pcard,icard));
     }
   }else{
-    const vw=Math.max(0,Math.min(4,G.view||0)),pr0=G.prompts[vw],tp0=isHost&&!G.scored;
-    root.append(h("div",{class:"card"},h("div",{class:"mut"},"Auswertung · Begriff "+(vw+1)+" von 5"),h("div",{class:"big"},pr0.l),h("div",{class:"cat"},pr0.c),o.map((u,i)=>{const ow=heldOf(o,i),s2=S.sheets[ow],v=ok(s2.a[vw],s2.v[vw]);return h("div",{class:"ar "+(v?"gv":"gx")+(tp0?" tap":""),onclick:tp0?()=>send({t:"tog",ow,k:vw}):null},h("span",{},nm(u)),h("b",{class:"ans"},s2.a[vw]||"–"))}),isHost?h("div",{class:"btns"},h("button",{class:"s",onclick:()=>send({t:"view",k:vw-1})},"◀ Zurück"),h("button",{class:"s",onclick:()=>send({t:"view",k:vw+1})},"Weiter ▶")):h("p",{class:"mut"},"Die Spielleitung blättert weiter."),tp0&&h("div",{class:"mut"},"Tippe auf eine Antwort, um sie als gültig (grün) oder ungültig (rot) zu werten. Es zählt der Zettel, den man am Ende in der Hand hat.")));
+    const vw=Math.max(0,Math.min(G.prompts.length-1,G.view||0)),pr0=G.prompts[vw],tp0=isHost&&!G.scored;
+    root.append(h("div",{class:"card"},h("div",{class:"mut"},"Auswertung · Begriff "+(vw+1)+" von "+G.prompts.length),h("div",{class:"big"},pr0.l),h("div",{class:"cat"},pr0.c),o.map((u,i)=>{const ow=heldOf(G,i),s2=S.sheets[ow],v=ok(s2.a[vw],s2.v[vw]);return h("div",{class:"ar "+(v?"gv":"gx")+(tp0?" tap":""),onclick:tp0?()=>send({t:"tog",ow,k:vw}):null},h("span",{},nm(u)),h("b",{class:"ans"},s2.a[vw]||"–"))}),isHost?h("div",{class:"btns"},h("button",{class:"s",onclick:()=>send({t:"view",k:vw-1})},"◀ Zurück"),h("button",{class:"s",onclick:()=>send({t:"view",k:vw+1})},"Weiter ▶")):h("p",{class:"mut"},"Die Spielleitung blättert weiter."),tp0&&h("div",{class:"mut"},"Tippe auf eine Antwort, um sie als gültig (grün) oder ungültig (rot) zu werten. Es zählt der Zettel, den man am Ende in der Hand hat.")));
     const T=h("table",{class:"tb"});
-    T.append(h("tr",{},h("th",{class:"t"},"Begriff"),o.map((u,i)=>{const s2=S.sheets[heldOf(o,i)],all=[0,1,2,3,4].every(k=>ok(s2.a[k],s2.v[k]));return h("th",{},nm(u)+(all?" 🏆":""))})));
-    [0,1,2,3,4].forEach(k=>{
-      const pr=G.prompts[k];
-      T.append(h("tr",{},h("th",{class:"t"},h("span",{class:"lt"},pr.l),h("br"),pr.c),o.map((u,i)=>{const ow=heldOf(o,i),s2=S.sheets[ow],v=ok(s2.a[k],s2.v[k]),tp=isHost&&!G.scored;return h("td",{class:(v?"gv":"gx")+(tp?" tap":""),onclick:tp?()=>send({t:"tog",ow,k}):null},s2.a[k]||"–")})));
+    T.append(h("tr",{},h("th",{class:"t"},"Begriff"),o.map((u,i)=>{const s2=S.sheets[heldOf(G,i)],all=G.prompts.every((_,k)=>ok(s2.a[k],s2.v[k]));return h("th",{},nm(u)+(all?" 🏆":""))})));
+    G.prompts.forEach((pr,k)=>{
+      T.append(h("tr",{},h("th",{class:"t"},h("span",{class:"lt"},pr.l),h("br"),pr.c),o.map((u,i)=>{const ow=heldOf(G,i),s2=S.sheets[ow],v=ok(s2.a[k],s2.v[k]),tp=isHost&&!G.scored;return h("td",{class:(v?"gv":"gx")+(tp?" tap":""),onclick:tp?()=>send({t:"tog",ow,k}):null},s2.a[k]||"–")})));
     });
     root.append(h("div",{class:"card tw wide"},h("b",{},"Gesamtübersicht"),T));
     if(G.scored)root.append(h("div",{class:"card"},h("b",{},(G.winners||[]).length?"Gewonnen: "+G.winners.map(nm).join(", "):"Diese Runde hat niemand gewonnen."),isHost?h("button",{onclick:()=>send({t:"start"})},"Neue Runde"):h("p",{class:"mut"},"Warte auf die Spielleitung für die nächste Runde.")));
     else if(isHost)root.append(h("button",{onclick:()=>send({t:"score"})},"Punkte vergeben"));
   }
-  if(isHost)root.append(h("p",{},h("button",{class:"s",onclick:()=>{if(!armReset){armReset=true;render();return}armReset=false;send({t:"reset"})}},armReset?"Wirklich alles zurücksetzen? Nochmal tippen":"Punkte zurücksetzen")));
+  if(isHost)root.append(h("p",{},h("button",{class:"s",onclick:arm("reset")},armed("reset")?"Wirklich alles zurücksetzen? Nochmal tippen":"Punkte zurücksetzen")));
   return root;
 }
-function catsView(){
+function catsView(send,arm,armed){
   const c=h("div",{class:"card"},h("button",{class:"s",onclick:()=>{showCats=!showCats;render()}},(showCats?"Begriffe schließen":"Begriffe verwalten")+" ("+S.cats.length+")"));
   if(!showCats)return c;
   const add=()=>{const n=newCat.trim();if(!n)return;newCat="";send({t:"cat+",n})};
-  c.append(h("input",{id:"newcat",value:newCat,placeholder:"Neuer Begriff",autocomplete:"off",oninput:e=>{newCat=e.target.value},onkeydown:e=>{if(e.key==="Enter")add()}}),h("button",{onclick:add},"Begriff hinzufügen"),h("div",{class:"btns"},h("button",{class:"s",onclick:arm("r","cats-reset")},arms.r?"Sicher? Eigene Änderungen gehen verloren – nochmal tippen":"Auf Standardliste zurücksetzen")));
+  c.append(h("input",{id:"newcat",value:newCat,placeholder:"Neuer Begriff",autocomplete:"off",oninput:e=>{newCat=e.target.value},onkeydown:e=>{if(e.key==="Enter")add()}}),h("button",{onclick:add},"Begriff hinzufügen"),h("div",{class:"btns"},h("button",{class:"s",onclick:arm("cats-reset")},armed("cats-reset")?"Sicher? Eigene Änderungen gehen verloren – nochmal tippen":"Auf Standardliste zurücksetzen")));
   S.cats.forEach((x,i)=>c.append(h("div",{class:"row"},x,h("button",{class:"s",onclick:()=>send({t:"cat-",i})},"✕"))));
   return c;
 }
