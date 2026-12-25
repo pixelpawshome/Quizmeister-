@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Quizmeister</title>
 <style>
-:root{--bg:#f5f2ff;--bg2:#e8f1ff;--fg:#1f1b2d;--card:rgba(255,255,255,.82);--ac:#6c3df0;--ac2:#ff5d8f;--on:#fff;--mut:#6b6780;--ok:#12805c;--no:#d6336c;--bd:#e0d9fa;--sh:0 8px 24px rgba(60,40,140,.10);color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#14121f;--bg2:#1b1830;--fg:#f1eefc;--card:rgba(34,31,54,.85);--ac:#b49bff;--ac2:#ff7ba9;--on:#14121f;--mut:#aaa5c4;--ok:#5be0b0;--no:#ff7ba9;--bd:#37325a;--sh:0 8px 24px rgba(0,0,0,.35);color-scheme:dark}}
+:root{--bg:#f5f2ff;--bg2:#e8f1ff;--fg:#1f1b2d;--card:rgba(255,255,255,.82);--ac:#6c3df0;--ac2:#ff5d8f;--button-end:#a52c64;--on:#fff;--mut:#6b6780;--ok:#12805c;--no:#a82a53;--bd:#e0d9fa;--sh:0 8px 24px rgba(60,40,140,.10);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#14121f;--bg2:#1b1830;--fg:#f1eefc;--card:rgba(34,31,54,.85);--ac:#b49bff;--ac2:#ff7ba9;--button-end:#ff7ba9;--on:#14121f;--mut:#aaa5c4;--ok:#5be0b0;--no:#ff7ba9;--bd:#37325a;--sh:0 8px 24px rgba(0,0,0,.35);color-scheme:dark}}
 html,body{margin:0;min-height:100%;background:linear-gradient(160deg,var(--bg),var(--bg2)) fixed;color:var(--fg);font:19px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #app{max-width:560px;margin:0 auto;padding:18px 16px 44px}
 h1{font-size:1.9rem;margin:.2em 0 .5em;font-weight:800;letter-spacing:-.02em}
@@ -16,7 +16,7 @@ h2{font-size:1.15rem;line-height:1.25;margin:0 0 .65rem}
 .mut{color:var(--mut);font-size:.9rem}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--bd);background:var(--card);border-radius:99px;padding:4px 14px;font-size:.95rem;font-weight:600;box-shadow:var(--sh);max-width:100%;overflow-wrap:anywhere}
-input{width:100%;box-sizing:border-box;font:inherit;font-size:1.4rem;padding:14px 16px;border-radius:16px;border:1.5px solid var(--bd);background:var(--card);color:var(--fg);margin:10px 0}
+input{width:100%;box-sizing:border-box;font:inherit;font-size:clamp(1rem,5vw,1.4rem);padding:12px 14px;border-radius:14px;border:1.5px solid var(--bd);background:var(--card);color:var(--fg);margin:8px 0;scroll-margin-block:14px}
 input:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 4px rgba(124,92,255,.22)}
 select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:4px;max-width:100%}
 .clock{min-inline-size:6.25rem;text-align:center;border-radius:12px;padding:6px;background:var(--bg);color:var(--ac);font-weight:800;font-variant-numeric:tabular-nums}
@@ -26,12 +26,15 @@ select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(
 .loading{display:flex;align-items:center;gap:12px}
 .spinner{display:inline-block;width:20px;height:20px;flex:none;border:3px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:spin .85s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-button{font:inherit;font-weight:700;padding:16px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:var(--on);width:100%;margin:8px 0;box-shadow:0 6px 16px rgba(108,61,240,.28);transition:transform .08s}
+button{font:inherit;font-weight:700;padding:10px 14px;border:1px solid transparent;border-radius:14px;background:linear-gradient(135deg,var(--ac),var(--button-end));color:var(--on);width:100%;max-width:100%;min-height:44px;margin:6px 0;box-shadow:0 6px 16px rgba(108,61,240,.2);transition:transform .08s;overflow-wrap:anywhere}
 button:active{transform:scale(.98)}
-button.s{background:transparent;color:var(--fg);border:1.5px solid var(--bd);box-shadow:none;width:auto;padding:8px 18px;margin:0;border-radius:99px}
+button.s{background:var(--card);color:var(--fg);border:1px solid var(--bd);box-shadow:none;width:auto;padding:8px 12px;margin:0;border-radius:12px}
+button.s.danger{color:var(--no);border-color:currentColor}
 button:focus-visible,.tw:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--bd)}
+.row>*{min-width:0;overflow-wrap:anywhere}
 .ok{color:var(--ok);font-weight:800}.no{color:var(--no);font-weight:800}
+.message{overflow-wrap:anywhere}.message.no{border-color:var(--no)}
 .tw{overflow-x:auto;max-width:100%;padding:4px;scroll-padding-inline:6.5rem 8px}
 .tb{border-collapse:separate;border-spacing:4px;min-width:100%;table-layout:fixed;font-size:.86rem}
 .tb th{font-weight:800;text-align:start;padding:4px;overflow-wrap:anywhere}
@@ -40,10 +43,13 @@ button:focus-visible,.tw:focus-visible{outline:3px solid var(--ac);outline-offse
 .tb td{padding:0}
 .code{font-size:2.6rem;font-weight:900;letter-spacing:.25em;color:var(--ac)}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.help-toggle{margin:0 0 8px}.help-steps{display:grid;gap:10px;list-style:none;padding:0;margin:0}
+.help-steps li{display:grid;grid-template-columns:1.5em minmax(0,1fr);gap:8px;font-size:.95rem}
+.help-steps b{display:block;color:var(--ac)}
 .room-toolbar{margin:8px 0 12px}.room-toolbar>.btns{margin:4px 0;gap:6px}
 .room-toolbar button.s{font-size:.85rem;padding:7px 12px;min-height:44px}
 .playing h1{font-size:1.55rem;line-height:1.15;margin:0 0 8px}
-@media(max-width:480px){.playing .room-toolbar button.s{font-size:.8rem;padding-inline:8px}.playing .room-toolbar{margin-bottom:8px}}
+@media(max-width:480px){html,body{background-attachment:scroll}.playing .room-toolbar button.s{font-size:.8rem;padding-inline:8px}.playing .room-toolbar{margin-bottom:8px}}
 .chips.play-scores .chip{box-shadow:none;padding:2px 9px;font-size:.81rem}
 .progress{display:flex;gap:4px;list-style:none;padding:0;margin:6px 0 14px}
 .segment{flex:1;height:6px;border-radius:5px;background:var(--bd)}
@@ -89,7 +95,7 @@ function invitedCode(){
   try{const c=decodeURIComponent(location.search.match(/(?:^|[?&])raum=([^&]*)/)?.[1]||"").trim().toUpperCase();return validCode(c)?c:""}catch(e){return ""}
 }
 const invitation=()=>validCode(code)&&/^https?:$/.test(location.protocol)?`${location.origin}${location.pathname}?raum=${code}`:"";
-let S=null,isHost=false,me="",code="",err="",status="",feedback="",retry=null,showSettings=false,showInvite=false;
+let S=null,isHost=false,me="",code="",err="",status="",feedback="",retry=null,showSettings=false,showInvite=false,showHelp=false;
 let draft="",draftScope=null,nameIn=ls("qm-name"),codeIn=invitedCode()||ls("qm-code"),newCat="",showCats=false;
 let myPid=ls("qm-pid")||rid();st("qm-pid",myPid);
 const loadCats=()=>{try{const c=JSON.parse(ls("qm-cats2"));if(Array.isArray(c)&&c.length)return c}catch(e){}return [...CATS]};
@@ -348,7 +354,7 @@ function disconnectRoom(){
   attempt++;clearTimeout(deadlineTimer);
   const c=mq;mq=null;c?.end(true);
   S=null;live=false;isHost=false;me="";session=null;joinToken=null;leaving=false;closing=false;
-  status="";seen.clear();clockSample=null;showSettings=false;showInvite=false;showCats=false;confirmation=null;
+  status="";seen.clear();clockSample=null;showSettings=false;showInvite=false;showHelp=false;showCats=false;confirmation=null;
 }
 function home(message){disconnectRoom();err="";retry=null;feedback=message;render()}
 function connectionFailure(message){disconnectRoom();err=message;render()}
@@ -522,11 +528,11 @@ function roomControls(send){
   const menu=h("nav",{class:S.game.phase==="lobby"?"card":"room-toolbar",ariaLabel:"Raumaktionen"},h("div",{class:"btns"},
     isHost?h("button",{id:"room-settings",class:"s",onclick:()=>{showSettings=!showSettings;render()},ariaExpanded:String(showSettings)},"Einstellungen"):null,
     url&&S.game.phase!=="lobby"&&h("button",{id:"invite-toggle",class:"s",onclick:()=>{showInvite=!showInvite;render()},ariaExpanded:String(showInvite)},"Einladen"),
-    h("button",{id:"leave-room",class:"s",onclick:isHost?closeRoom:leaveRoom},isHost?"Raum beenden":"Raum verlassen")));
+    h("button",{id:"leave-room",class:"s danger",onclick:isHost?closeRoom:leaveRoom},isHost?"Raum beenden":"Raum verlassen")));
   if(url&&(S.game.phase==="lobby"||showInvite))menu.append(h("input",{id:"invite-url",value:url,readOnly:true,ariaLabel:"Einladungslink"}),
     h("div",{class:"btns"},h("button",{id:"invite-copy",class:"s",onclick:copyInvitation},"Einladungslink kopieren"),
       typeof navigator.share==="function"&&h("button",{id:"invite-share",class:"s",onclick:shareInvitation},"Link teilen")));
-  if(isHost&&showSettings)menu.append(h("button",{id:"reset-scores",class:"s",onclick:()=>{
+  if(isHost&&showSettings)menu.append(h("button",{id:"reset-scores",class:"s danger",onclick:()=>{
     if(confirm("Punkte zurücksetzen und in den Warteraum wechseln? Gespielte Kombinationen bleiben gespeichert."))send({t:"reset"});
   }},"Punkte zurücksetzen"));
   return menu;
@@ -593,6 +599,19 @@ function winnersView(G,animate,send){
       h("p",{},`Niemand hat einen Zettel mit ${G.prompts.length}/${G.prompts.length} gültigen Antworten. Ein Punkt wird nur für einen vollständig gültigen Zettel vergeben.`),
     isHost?h("button",{id:"next-round",onclick:()=>send({t:"start"})},"Neue Runde"):h("p",{class:"mut"},"Warte auf die Spielleitung für die nächste Runde."));
 }
+function helpView(){
+  const steps=[
+    ["↗","Raum öffnen","Eine Person erstellt einen Raum und teilt den Link oder den Raumcode. Alle geben ihren Namen ein. Zu zweit kann die Runde starten. Pro Runde spielen bis zu fünf Personen mit."],
+    ["Aa","Eine Antwort finden","Ihr seht gleichzeitig einen Buchstaben und eine Kategorie. Schreibt einen passenden Begriff mit diesem Anfangsbuchstaben oder überspringt die Aufgabe."],
+    ["→","Zettel weiterreichen","Wenn alle abgegeben haben, folgt die nächste Aufgabe. Dabei wandern die Zettel in Pfeilrichtung. Ihr ergänzt jeweils den Zettel, den ihr gerade vor euch habt."],
+    ["✓","Gemeinsam auswerten","Die Spielleitung markiert ungültige Antworten. Für die Punkte zählt der Zettel, den du am Ende in der Hand hast. Für einen vollständig gültigen Zettel bekommst du einen Punkt. Mehrere Personen können gewinnen."],
+    ["◷","Runde einstellen","Die Spielleitung wählt 3, 5, 7 oder 10 Begriffe. Standard sind 5 Begriffe ohne Zeitlimit. Bei aktiviertem Zeitlimit zählt bei Ablauf der zuletzt empfangene Entwurf. Ein leeres Feld bleibt unbeantwortet. Bei erkanntem Verbindungsabbruch pausiert der Countdown."]
+  ];
+  const box=h("div",{class:"help-toggle"},h("button",{id:"help-toggle",class:"s",ariaExpanded:String(showHelp),onclick:()=>{showHelp=!showHelp;render()}},"Wie funktioniert's?"));
+  if(showHelp)box.append(h("section",{id:"help-panel",class:"card",ariaLabel:"Spielanleitung"},h("h2",{},"Spielanleitung"),
+    h("ol",{class:"help-steps"},steps.map(([icon,title,text])=>h("li",{},h("span",{ariaHidden:"true"},icon),h("span",{},h("b",{},title),text))))));
+  return box;
+}
 let lastPlayKey=null,lastWaitingKey=null,lastSheet=null;
 let seenWinners=[];
 try{const saved=JSON.parse(ls("qm-seen-winners"));if(Array.isArray(saved))seenWinners=saved}catch(e){}
@@ -649,14 +668,14 @@ function render(){
 let confirmation=null;
 function view(pass,celebrate){
   const root=h("div",{class:S?.game.phase==="play"&&!status?"playing":""},h("h1",{},"Quizmeister"));
-  if(err)root.append(h("div",{class:"card no",role:"alert"},err,retry&&h("button",{class:"s",onclick:retry},"Erneut versuchen")));
-  if(feedback&&(status||S?.game.phase!=="play"))root.append(h("p",{class:"card",role:"status"},feedback));
+  if(err)root.append(h("div",{class:"card message no",role:"alert"},err,retry&&h("button",{class:"s",onclick:retry},"Erneut versuchen")));
+  if(feedback&&(status||S?.game.phase!=="play"))root.append(h("p",{class:"card message",role:"status"},feedback));
   if(status){root.append(h("div",{class:"card loading",role:"status"},h("span",{class:"spinner",ariaHidden:"true"}),status));return root}
   if(!S){
-    root.append(h("div",{class:"card"},h("b",{},"Dein Name"),h("input",{id:"nm",value:nameIn,placeholder:"Name",oninput:e=>{nameIn=e.target.value}})));
+    root.append(helpView(),h("div",{class:"card"},h("label",{htmlFor:"nm"},h("b",{},"Dein Name")),h("input",{id:"nm",value:nameIn,placeholder:"Name",autocomplete:"nickname",oninput:e=>{nameIn=e.target.value}})));
     root.append(h("div",{class:"card"},h("b",{},"Neues Spiel"),h("button",{onclick:create},"Raum erstellen")));
     if(ls("qm-host-S"))root.append(h("div",{class:"card"},h("button",{class:"s",onclick:resume},"Letzten Raum "+ls("qm-host-code")+" fortsetzen")));
-    root.append(h("div",{class:"card"},h("b",{},"Einem Spiel beitreten"),h("input",{id:"cd",value:codeIn,placeholder:"Raumcode (4 Buchstaben)",maxLength:4,autocapitalize:"characters",oninput:e=>{codeIn=e.target.value}}),h("button",{onclick:joinRoom},"Beitreten")));
+    root.append(h("div",{class:"card"},h("label",{htmlFor:"cd"},h("b",{},"Einem Spiel beitreten")),h("input",{id:"cd",value:codeIn,placeholder:"Raumcode (4 Buchstaben)",maxLength:4,autocapitalize:"characters",oninput:e=>{codeIn=e.target.value}}),h("button",{onclick:joinRoom},"Beitreten")));
     return root;
   }
   const G=S.game,sc=G.scores||{},o=G.order||[],P=S.players;
@@ -674,14 +693,14 @@ function view(pass,celebrate){
   const departed=o.filter(id=>S.departed.includes(id));
   const departureCard=departed.length&&!G.scored&&h("div",{class:"card",role:"status"},
     departed.map(nm).join(", ")+" hat den Raum verlassen. Die Runde wartet auf die Rückkehr.",
-    isHost&&h("button",{class:"s",onclick:()=>{
+    isHost&&h("button",{class:"s danger",onclick:()=>{
       if(confirm("Aktuelle Runde ohne Punktevergabe abbrechen? Bereits vergebene Punkte bleiben erhalten."))send({t:"abort"});
     }},"Runde ohne Punkte abbrechen"));
   if(departureCard&&G.phase!=="play")root.append(departureCard);
   if(G.phase!=="play"&&G.notice)root.append(h("p",{class:"card",role:"status"},G.notice));
   if(G.phase==="lobby"||G.scored)root.append(settingsView(send));
   if(!G.phase||G.phase==="lobby"){
-    root.append(h("div",{class:"card"},h("div",{class:"mut"},"Raumcode"),h("div",{class:"code"},code||codeIn.toUpperCase()),h("b",{},"Warteraum"),h("p",{class:"mut"},"Die Reihenfolge, in der die Zettel weitergereicht werden, wird zu Beginn jeder Runde zufällig neu gemischt."),P.map((p,i)=>h("div",{class:"row"},(i+1)+". "+p.name)),isHost?(P.length>=2?h("button",{onclick:()=>send({t:"start"})},"Runde starten"):h("p",{class:"mut"},"Mindestens 2 Mitspielende nötig.")):h("p",{class:"mut"},"Warte, bis die Spielleitung die Runde startet.")));
+    root.append(helpView(),h("div",{class:"card"},h("div",{class:"mut"},"Raumcode"),h("div",{class:"code"},code||codeIn.toUpperCase()),h("b",{},"Warteraum"),h("p",{class:"mut"},"Die Reihenfolge, in der die Zettel weitergereicht werden, wird zu Beginn jeder Runde zufällig neu gemischt."),P.map((p,i)=>h("div",{class:"row"},h("span",{},(i+1)+". "+p.name))),isHost?(P.length>=2?h("button",{onclick:()=>send({t:"start"})},"Runde starten"):h("p",{class:"mut"},"Mindestens 2 Mitspielende nötig.")):h("p",{class:"mut"},"Warte, bis die Spielleitung die Runde startet.")));
     if(isHost){const hb=S.players.some(p=>p.id==="bot1");root.append(h("div",{class:"card"},h("button",{class:"s",onclick:()=>send({t:hb?"botdel":"botadd"})},hb?"🤖 Roboter entfernen":"🤖 Test-Roboter hinzufügen"),h("div",{class:"mut"},"Der Roboter schreibt Platzhalter-Antworten und lässt manchmal ein Feld frei. Gedacht zum Testen allein.")))}
     root.append(catsView(send,arm,armed));
   }else if(G.phase==="play"){
@@ -709,7 +728,7 @@ function view(pass,celebrate){
       const input=e=>{draft=e.target.value;if(G.remainingMs!=null)send({t:"draft",text:draft})};
       if(submitted(G,me))entry.append(h("p",{id:"entry-status",class:"ok",tabIndex:-1},"Deine Antwort ist abgegeben."));
       else entry.append(h("div",{class:"entry-actions"},h("input",{id:"ans",value:draft,placeholder:p.c+" mit "+p.l,
-        ariaLabel:"Antwort: "+p.c+" mit "+p.l,autocomplete:"off",oninput:input,onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)sub(false)}}),
+        ariaLabel:"Antwort: "+p.c+" mit "+p.l,autocomplete:"off",enterKeyHint:"send",oninput:input,onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)sub(false)}}),
         h("button",{id:"submit-answer",onclick:()=>sub(false)},!last?"Fertig, Zettel weiterreichen":"Fertig"),
         h("button",{id:"skip-answer",class:"s",onclick:()=>sub(true)},"Mir fällt nichts ein, weiter")));
       entry.append(h("div",{id:"paper-sheet",class:"sheet"+(pass?" sheet-enter":"")},

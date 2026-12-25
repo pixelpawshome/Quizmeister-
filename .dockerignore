@@ -1,0 +1,5 @@
+**
+!index.html
+!local-test/
+!local-test/Dockerfile
+!local-test/nginx.conf

@@ -1,4 +1,4 @@
-# Quizmeister-
+# Quizmeister
 Digitale Version des Quizmeister-Kartenspiels.
 
 ## Spielregeln für die technische Weiterentwicklung
@@ -28,26 +28,50 @@ Digitale Version des Quizmeister-Kartenspiels.
 - Der Raumcode dient zur Zuordnung von Nachrichten. Er stellt keine Zugriffskontrolle für den öffentlichen Broker dar. Die Spielleitung benötigt zum zuverlässigen Beenden eine Broker-Verbindung. Ein zufällig erneut verwendeter Raumcode kann die gespeicherte Meldung zum Raumende ersetzen.
 - Unter **Einstellungen** kann die Spielleitung die Punkte nach Bestätigung zurücksetzen. Die Kombinationshistorie bleibt erhalten. Die Begriffsverwaltung ist weiterhin im Warteraum und zwischen ausgewerteten Runden verfügbar.
 
-## Automatisierte Tests
-
-`node tests/multiplayer.cjs` prüft die Spielregeln mit einem simulierten MQTT-Broker im Speicher.
-
 ## Spielansicht und Auswertung
 
 - Die Pfeile folgen der tatsächlichen Reihenfolge der aktiven Personen. Initialen und Namen kennzeichnen die Plätze, der eigene Platz ist hervorgehoben. Direkt am Eingabefeld steht, von wem der Zettel kam und an wen er weitergeht. Der Papierbereich animiert nur bei einem tatsächlichen Zettelwechsel. Die Systemeinstellung für reduzierte Bewegung gilt für Zettelwechsel und Gewinnerdarstellung.
 - Die Fortschrittsleiste zeigt für jede Aufgabe ein Segment. Countdown und Wartestatus werden getrennt von der Eingabe aktualisiert. Der genaue Pausengrund steht im Wartestatus.
 - Die Auswertung nennt gültige, ungültige und unbeantwortete Aufgaben zusätzlich zu den Symbolen. Die Spielleitung kann die Gültigkeit über native Schaltflächen mit Tab und Enter oder Leertaste ändern. Die Gesamtübersicht ist auch auf schmalen Geräten horizontal scrollbar und zeigt pro Zettel die Anzahl gültiger Antworten. Alle Gewinner erscheinen gleichwertig mit ihrer gültigen Gesamtzahl und dem tatsächlich erhaltenen Punkt.
+- **Wie funktioniert's?** öffnet die Spielanleitung auf der Startseite und im Warteraum. Die Anleitung erklärt auch, dass der am Ende erhaltene Zettel für die Punkte zählt und mehrere Personen gewinnen können.
 
-## Manuelle Prüfung
+## Lokaler Mehrspielertest
 
-Verwende eine lokale App-Kopie mit einem isolierten MQTT-Testbroker und zwei getrennten Browserprofilen oder Geräten.
+Voraussetzung ist ein laufendes Docker mit Compose und Linux-Containern. Starte die Umgebung im Projektverzeichnis.
 
-1. Spiele eine Runde mit 3 und eine mit 10 Begriffen. Prüfe die Reihenfolge der Zettel, die Auswertung auf dem Smartphone und mehrere gültige Gewinner.
-2. Starte mit 15 Sekunden. Tippe auf einem Gerät einen Entwurf ohne manuelle Abgabe und lasse das andere Feld leer. Prüfe den Übergang, die zwei Wertungen und die farbliche Hervorhebung der letzten zehn Sekunden. Wiederhole den Versuch mit vorheriger manueller Abgabe und einem Neuziehen.
-3. Trenne während einer 30-Sekunden-Aufgabe das Gastgerät und warte auf die Pause. Verbinde es erneut. Wiederhole den Test mit Smartphone-Standby und danach mit einer neu geladenen Spielleitung über **Letzten Raum fortsetzen**.
-4. Ziehe einen Begriff während des Spiels neu. Setze nach der Auswertung die Punkte zurück und spiele im selben Raum weiter. Prüfe, dass die abgeschlossenen Paare ausgeschlossen bleiben und eine verworfene Aufgabe weiterhin zulässig ist.
-5. Kopiere die Einladung und öffne sie auf einem zweiten Gerät. Prüfe den vorausgefüllten Code, die Namenseingabe und auf einem unterstützten Smartphone die Teilen-Funktion.
-6. Vergleiche einen Netzabbruch mit **Raum verlassen**. Prüfe Wartestatus, Pause und Rückkehr. Wiederhole den bewussten Austritt und brich die Runde ohne Punktevergabe ab. Beende danach den Raum, während ein Gast getrennt ist. Bei seiner Wiederverbindung soll die Meldung zum Raumende erscheinen.
-7. Prüfe die Spielansicht zu zweit und mit fünf Personen bei 320, 390 und mindestens 1024 Pixel Breite. Verwende lange Namen und Kategorien. Tippe während des Countdowns, markiere einen Teil des Entwurfs und lasse eine andere Person abgeben. Prüfe anschließend Fokus, Textauswahl und Scrollposition.
-8. Bewerte in einer Zehnerrunde per Tab und Enter oder Leertaste. Scrolle die Gesamtübersicht horizontal und ändere eine Bewertung. Prüfe die feste Begriffsspalte, die unveränderte Scrollposition und die aktualisierten Anzahlen auf beiden Geräten.
-9. Prüfe mit aktivierter und deaktivierter Systemoption für reduzierte Bewegung einen Zettelwechsel, ein Neuziehen und eine Runde mit mehreren Gewinnern. Die Gewinneranimation soll beim Blättern in der Auswertung nicht erneut laufen. Wiederhole die Sichtprüfung mit dunklem Farbschema.
+```sh
+docker compose up --build -d
+```
+
+Am Host öffnest du `http://localhost:8080/`. Andere Geräte im selben Netzwerk öffnen `http://<IPv4-des-Hosts>:8080/`, zum Beispiel `http://192.168.1.23:8080/`. Unter Windows zeigt `ipconfig` die IPv4-Adresse des aktiven WLAN- oder Ethernet-Adapters. Wenn du eine Einladung teilen möchtest, öffne die App auch am Host über diese LAN-Adresse. Ein Link mit `localhost` zeigt auf das jeweilige Gerät, das ihn öffnet. Ist die Seite auf anderen Geräten nicht erreichbar, prüfe, ob sie den Host im lokalen Netzwerk erreichen können und ob dessen Firewall eingehende Verbindungen auf TCP-Port 8080 im privaten Netzwerk zulässt.
+
+Das Startkommando baut eine Testkopie der Seite und lädt beim ersten Mal die Container-Images und MQTT.js. Im Spiel werden App, MQTT.js und WebSocket unter derselben LAN-Adresse bereitgestellt. Der Broker läuft in einem eigenen Container. Die Testkopie benutzt weder den öffentlichen Produktionsbroker noch das CDN. Die Compose-Dienste benötigen kein kostenpflichtiges Hosting. Der Testbroker hält keine Spielstände über einen Container-Neustart hinweg vor. Im LAN-HTTP-Modus kann der Browser die native Zwischenablage und das Teilen ausblenden. Der Einladungslink bleibt im sichtbaren Feld manuell kopierbar.
+
+Optional setzt `QUIZMEISTER_TEST_PORT` einen anderen Port. `QUIZMEISTER_TEST_BIND=127.0.0.1` beschränkt den Test auf den Host. Für den Smartphone-Test bleibt die Voreinstellung auf allen Schnittstellen aktiv. Verwende die Umgebung in einem privaten Testnetz. Beende sie mit `docker compose down`.
+
+## Automatisierte Tests und Stand der Arbeitspakete
+
+`node tests/multiplayer.cjs` prüft den Spielablauf mit einem simulierten MQTT-Broker im Speicher. Der LAN-Test prüft zusätzlich die echten Browser-WebSockets gegen den isolierten Mosquitto-Container.
+
+- Alle 25 aktuellen Szenarien bestanden in 25 Durchläufen mit Node.js. Die Suite deckt unter anderem zwei bis fünf aktive Personen, alle vier Rundenlängen, Zeitablauf, Wiederverbindung, Rundenabbruch und Kombinationshistorie ab.
+- Zwei getrennte Chrome-Profile absolvierten auf `127.0.0.1:18080` zwei Runden mit je drei Begriffen über den isolierten Broker. Geprüft wurden Einladung, Zeitablauf mit Entwurf und leerem Feld, Pause und Rückkehr nach einer Unterbrechung, Neuziehen, ein einzelner Sieger, mehrere Gewinner, Rundenabbruch und Raumende. Ein verkleinerter mobiler Viewport wurde im dunklen Farbschema und mit reduzierter Bewegung geprüft. Die Abnahme mit echten Smartphones und Bildschirmtastaturen bleibt offen.
+
+| Paket | Ergebnis |
+| --- | --- |
+| 1 · Stabilisierung | Eindeutige Runden- und Aufgabenstände, Schutz vor verspäteten oder doppelten Aktionen, sicheres Neuziehen und dokumentierte Familienregeln. Commit `edc6e3b`. |
+| 2 · Spieloptionen | Vier Rundenlängen, gemeinsamer pausierbarer Countdown, automatische Abgaben und Kombinationshistorie. Commit `dc3bc00`. |
+| 3 · Raumverwaltung | Einladungen, Wartestatus, bewusster Austritt, Rundenabbruch und bestätigtes Raumende. Commit `4dc2ea2`. |
+| 4 · Spielansicht | Zettelroute, Fortschritt, zugängliche Auswertung und Gewinnerdarstellung. Commit `42b9cbe`. |
+| 5 · Abnahme | Spielanleitung, einheitliche Bedienelemente, LAN-Stack und Abnahmecheckliste. |
+
+## Manuelle Abnahme vor der Veröffentlichung
+
+- [ ] Auf einem echten Smartphone und einem Desktop im LAN beitreten. Einladung per Link und manuell per Code ausprobieren. Anleitung auf Startseite und im Warteraum lesen.
+- [ ] Eine kurze Runde zu zweit und eine Zehnerrunde mit fünf Personen spielen. Zettelrotation und Fortschritt prüfen. Alle, mehrere oder keine vollständig gültigen Zettel auswerten. Vergleich der Punkte auf beiden Geräten.
+- [ ] Mit 15 Sekunden einen Entwurf stehen lassen, ein Feld leer lassen und einen Begriff neu ziehen. Prüfen, dass der Timer neu startet und nur der aktuelle Schritt zurückgesetzt wird.
+- [ ] Während einer Aufgabe WLAN trennen oder ein Gerät in Standby schicken. Pause, Restzeit und Wiederverbindung prüfen. Bewusstes Verlassen, Rundenabbruch, Raumende und **Letzten Raum fortsetzen** separat prüfen.
+- [ ] Die Punkte zurücksetzen und verifizieren, dass abgeschlossene Kombinationen ausgeschlossen bleiben. Eine verworfene Kombination darf weiterhin gezogen werden.
+- [ ] Bei eingeblendeter Bildschirmtastatur tippen. Helles und dunkles Farbschema sowie reduzierte Bewegung prüfen. Bewertungsflächen per Tab, Enter und Leertaste bedienen. In der Zehnerrunde nur die Gesamtübersicht horizontal scrollen.
+- [ ] Vor dem Merge die GitHub-Pages-Einstellungen im Repository prüfen und den gewünschten Veröffentlichungsweg festlegen.
+
+Die lokale GitHub-Actions-Datei `.github/workflows/main.yml` besteht nur aus einem Zeilenumbruch. Ein branchbasiertes GitHub-Pages-Deployment und dessen Einstellungen lassen sich aus dem Checkout allein nicht bestätigen. Der lokale Test-Stack ist von einem möglichen GitHub-Pages-Deployment getrennt.

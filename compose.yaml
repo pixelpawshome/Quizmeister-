@@ -1,0 +1,15 @@
+name: quizmeister-lan
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: local-test/Dockerfile
+    depends_on:
+      - broker
+    ports:
+      - "${QUIZMEISTER_TEST_BIND:-0.0.0.0}:${QUIZMEISTER_TEST_PORT:-8080}:80"
+  broker:
+    image: eclipse-mosquitto:2.0.22
+    volumes:
+      - ./local-test/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro

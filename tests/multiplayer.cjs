@@ -466,6 +466,36 @@ function runMultiplayerTests(html, report) {
     const summary=byId(guest.root,'winners');
     assert(json(summary).includes('Niemand hat einen Zettel mit 3/3 gültigen Antworten')&&!json(summary).includes('+1 Punkt')&&!summary.className.includes('winners-enter'),'Punktregel bei vollständig leeren Zetteln klar, ohne Gewinneranimation');
   });
+
+  test('Spielanleitung auf Startseite und im Warteraum entspricht der Punktevergabe',()=>{
+    const h=harness(),host=h.browser();
+    const toggle=button(host.root,"Wie funktioniert's?");toggle.focus();toggle.onclick();
+    const help=byId(host.root,'help-panel');
+    const copy=json(help);
+    assert(help.ariaLabel==='Spielanleitung'&&host.document.activeElement.id==='help-toggle','Anleitung öffnet sich ohne Fokusverlust');
+    assert(['Raumcode','Anfangsbuchstaben','Pfeilrichtung','Zettel, den du am Ende in der Hand hast','Mehrere Personen können gewinnen','3, 5, 7 oder 10','Zeitlimit','pausiert'].every(word=>copy.includes(word)),
+      'Anleitung beschreibt den tatsächlichen Ablauf und die Wertung');
+    button(host.root,"Wie funktioniert's?").onclick();
+    assert(!byId(host.root,'help-panel')&&byId(host.root,'help-toggle').ariaExpanded==='false','Anleitung bleibt einklappbar');
+    host.app.form('Host','');host.app.create();h.tick();
+    button(host.root,"Wie funktioniert's?").onclick();
+    assert(byId(host.root,'help-panel')&&host.app.state.game.phase==='lobby','Spielanleitung ist auch im Warteraum erreichbar');
+  });
+
+  test('Drei Personen reichen sieben Zettelpositionen weiter und erhalten ihre Punkte',()=>{
+    const h=harness(),{host,guest}=h.room();
+    const third=h.browser();third.app.form('Dritter Gast',host.app.code);third.app.joinRoom();h.tick();
+    send(host,'settings',{length:7,seconds:0});send(host,'start');h.tick();
+    const {game,sheets}=host.app.state;
+    const browsers=[host,guest,third];
+    const playerIndex=Object.fromEntries(host.app.state.players.map(p=>[p.id,['Host','Gast','Dritter Gast'].indexOf(p.name)]));
+    for(let k=0;k<7;k++){
+      browsers.forEach((browser,i)=>submit(browser,`${i} Abgabe ${k}`));h.tick();
+    }
+    game.order.forEach((id,i)=>assert(sheets[id].a.every((answer,k)=>answer===`${playerIndex[game.order[(i+k)%3]]} Abgabe ${k}`),'Zettelrotation stimmt modulo drei'));
+    send(host,'score');h.tick();
+    assert(game.winners.length===3&&Object.values(game.scores).every(points=>points===1),'Drei vollständig gültige Zettel ergeben drei Punkte');
+  });
 }
 
 if(typeof require==='function'){
